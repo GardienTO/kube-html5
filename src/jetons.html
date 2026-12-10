@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Kube - Mes jetons</title>
+<link rel="icon" href="favicon.ico">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="img/app/kube-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="css/muxxu.css">
+<link rel="stylesheet" href="css/kube.css">
+<link rel="stylesheet" href="css/port.css">
+</head>
+<body>
+<div id="page" style="display:none">
+	<h1 style="font-size:18pt;font-variant:small-caps">Mes jetons Muxxu</h1>
+	<p class="text">Les <b>jetons Muxxu</b> étaient la monnaie commune à tous les jeux du site et servaient dans leurs
+		boutiques. Le site Muxxu n'existe plus et ce portage n'accepte aucun paiement. Ici, les jetons s'obtiennent
+		gratuitement.</p>
+	<p style="text-align:center;font-size:14pt">Vous avez <b id="tokens">0</b> <img src="img/muxxu/token.png" alt="jetons" style="vertical-align:-15%"></p>
+	<div class="packs">
+		<div class="pack"><b><span id="bonusn">+100</span> <img src="img/muxxu/token.png" alt=""></b>Bonus quotidien<br><br><a href="#" class="button" id="daily">Recevoir</a></div>
+		<div class="pack"><b><span id="bonus5n">+30</span> <img src="img/muxxu/token.png" alt=""></b><span id="bonus5t">Toutes les 2 heures</span><br><br><a href="#" class="button" id="bonus5">Recevoir</a></div>
+	</div>
+	<h2 style="font-variant:small-caps">Historique</h2>
+	<table class="table" id="hist"><tr><th>Date</th><th>Jetons</th><th>Opération</th></tr></table>
+</div>
+<script type="module" src="js/pages/jetons.js"></script>
+</body>
+</html>

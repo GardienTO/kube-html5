@@ -1,0 +1,89 @@
+// Page du jeu (jouer.html), Monde d'origine : barre du musée et lieux célèbres (setupMuseum, appelée par jouer.js).
+// ------------------------------------------------------------------ Monde d'origine (musée)
+import { net } from '../net.js';
+import { loadWallet } from '../save.js';
+import { esc } from '../text.js';
+export async function setupMuseum(game) {
+	document.title = "Kube - Monde d'origine";
+	const box = document.createElement('div');
+	box.className = 'museumbar';
+	box.innerHTML = `<p><b>Monde d'origine</b> : le monde français de Kube tel que les joueurs l'avaient construit, archivé entre 2020 et 2022.
+		C'est un musée : promenez-vous, rien ne se pose ni ne se prend. <a href="choisir">Revenir à ma partie</a></p>
+		<p class="lieux">Lieux célèbres : <select id="museum-zones"><option value="">Chargement…</option></select>
+		· Zone [<input type="number" id="museum-x" class="tp">][<input type="number" id="museum-y" class="tp">] <a href="#" id="museum-xy">Y aller</a></p>
+		<p class="credits">Source : <a href="https://gitlab.com/eternaltwin/kube/world-archive" target="_blank" rel="noopener">Eternaltwin</a></p>`;
+	document.querySelector('.portopts').before(box);
+	// les options de triche et de jetons n'ont pas de sens ici : seules la vue et l'affichage restent
+	document.querySelectorAll('.portopts.adminonly .give').forEach(el => { el.style.display = 'none'; });
+	// options du musée (pour tout le monde, rien n'y est enregistré sur le serveur) : un second cadre, juste sous celui du musée ;
+	// les options générales (plein écran, HD, vue...) viennent ensuite, sous les deux cadres
+	const mopts = document.createElement('div');
+	mopts.className = 'portopts museumopts';
+	mopts.innerHTML = '<b class="admintitle">Options du musée :</b>';
+	box.after(mopts);
+	for (const id of ['opt-view', 'opt-fly', 'opt-ceiling', 'opt-speed']) {
+		const label = document.getElementById(id).closest('label');
+		label.classList.remove('adminonly');
+		label.style.display = '';
+		mopts.appendChild(label);
+	}
+	// plein écran : un second bouton « Musée » ouvre les lieux célèbres et les options du musée (sous l'inventaire)
+	{
+		const root = document.getElementById('game');
+		const btn = document.createElement('a');
+		btn.href = '#'; btn.className = 'fsoptsbtn fsmuseumbtn'; btn.textContent = '🏛 Musée';
+		const panel = document.createElement('div');
+		panel.className = 'fsopts fsmuseum';
+		root.append(btn, panel);
+		const other = () => root.querySelector('.fsopts:not(.fsmuseum)');
+		btn.onclick = e => { e.preventDefault(); panel.classList.toggle('open'); if (other()) other().classList.remove('open'); btn.blur(); };
+		const first = root.querySelector('.fsoptsbtn:not(.fsmuseumbtn)');
+		if (first) first.addEventListener('click', () => panel.classList.remove('open'));
+		const lieux = box.querySelector('.lieux'), credits = box.querySelector('.credits');
+		document.addEventListener('fullscreenchange', () => {
+			const fs = document.fullscreenElement === root;
+			if (fs) panel.append(lieux, mopts);
+			// en sortant : les options générales reprennent d'abord leur place, puis le bloc du musée se remet juste après
+			else { credits.before(lieux); box.after(mopts); }
+			panel.classList.remove('open');
+		});
+	}
+	await Promise.resolve();   // après le masquage des options d'administration par la page
+	// bloc d'administration : seulement pour les admins, et sans ce qui est déjà dans le cadre
+	const blk = document.querySelector('.portopts.adminonly');
+	if (blk && !(!net.online || !!loadWallet().admin)) blk.style.display = 'none';
+	// téléportation : seulement vers une zone conservée dans l'archive (sinon : coordonnées hors du monde, ou mer vide)
+	const ZMAX = 20000;
+	const go = async (zx, zy) => {
+		if (Math.abs(zx) > ZMAX || Math.abs(zy) > ZMAX) { game.ui.warning(`La zone [${zx}][${zy}] est hors du monde archivé.`); return; }
+		const bx = Math.floor(zx / 8), by = Math.floor(zy / 8);
+		const r = await fetch(`archive/w/${Math.floor(bx / 16)}/${bx}_${by}.bin`, { method: 'HEAD' }).catch(() => null);
+		if (!r || !r.ok) { game.ui.warning(`Rien n'a été conservé en zone [${zx}][${zy}] : choisissez un lieu célèbre ou une zone plus proche.`); return; }
+		game.teleportTo(zx * 32 + 16, zy * 32 + 16, null, `la zone [${zx}][${zy}]`);
+	};
+	try {
+		const zones = await fetch('archive/zones.json').then(r => r.json());
+		// noms « techniques » laissés par certains joueurs (codes comme \x03) : illisibles, remplacés par « Zone de … »
+		const junk = /\\x[0-9a-f]{2}|\\\\|[\u0000-\u001f]/i;
+		for (const z of zones) if (junk.test(z[2])) { z[2] = `Zone de ${z[3] || 'un joueur'}`; z.junk = true; }
+		game.archiveZones = new Map(zones.map(z => [z[0] + ',' + z[1], z]));
+		game.ui.zoneKey = null;
+		// plusieurs zones voisines portent souvent le même nom : une entrée par nom et par propriétaire
+		const seen = new Set(), list = [];
+		for (const z of zones) { const k = z[2] + '|' + z[3]; if (!z.junk && !seen.has(k)) { seen.add(k); list.push(z); } }
+		list.sort((a, b) => a[0] - b[0] || a[1] - b[1]);   // par coordonnées : x puis y, du plus négatif au plus positif
+		const sel = document.getElementById('museum-zones');
+		sel.innerHTML = '<option value="">— choisir —</option>' + list.map(z => `<option value="${z[0]},${z[1]}">[${z[0]}][${z[1]}] ${esc(z[2])} (${esc(z[3])})</option>`).join('');
+		// choisir un lieu suffit : téléportation directe
+		sel.onchange = () => { if (sel.value) { const [x, y] = sel.value.split(',').map(Number); go(x, y); sel.blur(); } };
+	} catch (e) { console.warn(e); }
+	const goXY = e => {
+		if (e) e.preventDefault();
+		const sx = document.getElementById('museum-x').value, sy = document.getElementById('museum-y').value;
+		const x = Math.trunc(+sx), y = Math.trunc(+sy);
+		if (sx !== '' && sy !== '' && Number.isFinite(x) && Number.isFinite(y)) { go(x, y); document.activeElement.blur(); }
+	};
+	document.getElementById('museum-xy').onclick = goXY;
+	// Entrée dans une case de coordonnées : téléportation
+	for (const id of ['museum-x', 'museum-y']) document.getElementById(id).addEventListener('keydown', e => { if (e.key === 'Enter') goXY(e); });
+}

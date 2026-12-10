@@ -1,0 +1,137 @@
+/* Panneau d'administration (admin.html), dans l'habillage du site Kube :
+   cartes claires à texte bleu marine (comme le forum et la boutique), en-têtes bleu ciel, accents orange des kubes. */
+:root {
+	--navy: #0b376e;           /* texte et boutons principaux (celui du site) */
+	--navy-2: #1a5a9e;         /* survol */
+	--card: #f6f9fd;           /* fond des cartes */
+	--line: #d5e3f1;           /* séparations */
+	--edge: #8fb4d8;           /* bordures */
+	--head-1: #d3e6f6; --head-2: #a9cbe8;   /* en-têtes de tableau (dégradé du forum) */
+	--zebra: #edf4fb;
+	--hover: #dcebf8;
+	--link: #1667b0;
+	--orange: #e8811e;         /* accent : l'orange du logo Kube */
+	--text-secondary: #4c6c93;
+	--text-muted: #7189a8;
+	--grid: #dde8f3;
+	--series-1: #f0a12b;       /* barres des graphiques */
+	--good: #2f9e55;
+	--critical: #c0392b;
+	/* carte des joueurs (fond sombre) */
+	--map-bg: #0b3d7b;
+	--map-label: #ffffff;
+	--map-muted: #c9d8f0;
+	--map-rent: #f6c235;
+	--map-online: #5fe08a;
+}
+#admin { color: var(--navy); font-size: 10pt; }
+#admin .admintitle { font-size: 18pt; font-variant: small-caps; margin: 0 0 10px; color: var(--navy); }
+#admin h1 { font-size: 13pt; font-variant: small-caps; margin: 6px 0 10px; color: var(--navy); }
+#admin h2 { font-size: 11pt; font-variant: small-caps; margin: 0 0 10px; color: var(--navy); padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+#admin a { color: var(--link); text-decoration: none; }
+#admin a:hover { text-decoration: underline; }
+#admin .muted { color: #24476f; }
+#admin .card .muted, .drawer .muted { color: var(--text-muted); }
+
+/* onglets */
+.admintabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+#admin .admintabs a { color: var(--navy); background: #eaf3fb; border: 1px solid var(--edge); border-radius: 4px 4px 0 0;
+	padding: 5px 14px; font-weight: bold; font-size: 9pt; text-decoration: none; }
+#admin .admintabs a:hover { background: #fff; }
+#admin .admintabs a.on { background: var(--navy); border-color: var(--navy); color: #fff; box-shadow: inset 0 -3px 0 var(--orange); }
+
+/* cartes */
+#admin .card { background: var(--card); border: 1px solid var(--edge); border-radius: 6px; color: var(--navy); padding: 12px 14px;
+	box-shadow: 0 1px 3px rgba(11, 55, 110, .15); margin-bottom: 10px; }
+#admin .grid { display: grid; gap: 10px; }
+#admin .grid .card { margin-bottom: 0; }
+#admin .tiles { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); margin-bottom: 10px; }
+#admin .tile { border-top: 3px solid var(--orange); }
+#admin .tile .label { font-size: 8pt; color: var(--text-secondary); font-variant: small-caps; font-weight: bold; }
+#admin .tile .value { font-size: 18pt; font-weight: bold; font-variant-numeric: tabular-nums; color: var(--navy); }
+#admin .tile .sub { font-size: 8pt; color: var(--text-muted); }
+#admin .charts { grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); margin-bottom: 10px; }
+#admin .chart svg { display: block; width: 100%; height: 150px; overflow: visible; }
+#admin .chart .head { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+#admin .chart .head h2 { border: 0; margin: 0; padding-bottom: 4px; }
+#admin .chart .total { font-size: 8pt; color: var(--text-secondary); }
+#admin .chart .axis { font-size: 9px; fill: var(--text-muted); }
+#admin .chart .gridline { stroke: var(--grid); }
+#admin .chart .bar { fill: var(--series-1); }
+#admin .chart .hit { fill: transparent; }
+#admin .chart g:hover .bar { fill: var(--orange); }
+#admin .chart details { margin-top: 6px; font-size: 8pt; color: var(--text-secondary); }
+
+/* tableaux : en-tête bleu ciel comme le forum */
+#admin table.list, .drawer table.list { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 9pt; }
+#admin table.list th, .drawer table.list th { text-align: left; font-variant: small-caps; letter-spacing: .5px; color: var(--navy);
+	background: linear-gradient(var(--head-1), var(--head-2)); padding: 5px 8px; white-space: nowrap; border-bottom: 1px solid var(--edge); }
+#admin table.list td, .drawer table.list td { padding: 5px 8px; border-bottom: 1px solid var(--line); color: var(--navy); vertical-align: top; }
+#admin table.list tr:nth-child(odd) td { background: var(--zebra); }
+#admin table.list td.num, #admin table.list th.num, .drawer table.list .num { text-align: right; }
+#admin table.list tr.click { cursor: pointer; }
+#admin table.list tr.click:hover td { background: var(--hover); }
+
+/* barre d'outils, champs, boutons */
+#admin .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+#admin input, #admin select, #admin textarea, .drawer input, .drawer select { font: 9pt Verdana, sans-serif; border: 1px solid var(--edge); border-radius: 3px;
+	padding: 3px 5px; background: #fff; color: var(--navy); }
+#admin input:focus, #admin select:focus, .drawer input:focus, .drawer select:focus { outline: 2px solid var(--orange); outline-offset: -1px; }
+#admin input[type=number] { width: 70px; }
+.drawer input[type=number] { width: 60px; }
+#admin button, .drawer button { font: bold 9pt Verdana, sans-serif; color: #fff; background: var(--navy); border: 1px solid var(--navy); border-radius: 3px;
+	padding: 4px 10px; cursor: pointer; }
+#admin button:hover, .drawer button:hover { background: var(--navy-2); border-color: var(--navy-2); }
+#admin button.ghost, .drawer button.ghost { background: #fff; color: var(--navy); border-color: var(--edge); }
+#admin button.ghost:hover, .drawer button.ghost:hover { background: var(--hover); }
+#admin button.danger, .drawer button.danger { background: var(--critical); border-color: var(--critical); color: #fff; }
+#admin button.danger:hover, .drawer button.danger:hover { background: #a02a1e; }
+#admin button:disabled, .drawer button:disabled { opacity: .45; cursor: default; }
+#admin .seg { display: inline-flex; }
+#admin .seg button { background: #fff; color: var(--navy); border-color: var(--edge); border-radius: 0; margin-left: -1px; }
+#admin .seg button:first-child { border-radius: 3px 0 0 3px; margin-left: 0; }
+#admin .seg button:last-child { border-radius: 0 3px 3px 0; }
+#admin .seg button:hover { background: var(--hover); }
+#admin .seg button.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+#admin .pager { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 10px; color: var(--text-secondary); }
+#admin .pager .muted { color: var(--text-secondary); }
+
+.badge { display: inline-flex; align-items: center; gap: 3px; font-size: 7pt; font-weight: bold; padding: 0 6px; border-radius: 8px;
+	border: 1px solid var(--edge); background: #fff; color: var(--text-secondary); margin-left: 4px; vertical-align: 1px; }
+.badge.online { color: var(--good); border-color: var(--good); }
+.badge.online::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--good); }
+.badge.banned { color: var(--critical); border-color: var(--critical); }
+.badge.admin { color: #b35f0c; border-color: var(--orange); background: #fff4e6; }
+#admin .msg, .drawer .msg { padding: 6px 10px; margin-bottom: 10px; background: #fde8e5; color: #8e2318; border: 1px solid #f0b3aa; border-radius: 4px; }
+#admin .msg.ok, .drawer .msg.ok { background: #e3f5e8; color: #1f6b36; border-color: #a9dcb7; }
+#admin p code { background: rgba(11, 55, 110, .1); padding: 0 3px; border-radius: 2px; }
+
+/* fiche joueur (volet à droite) */
+.overlay { position: fixed; inset: 0; background: rgba(6, 30, 60, .45); display: flex; justify-content: flex-end; z-index: 50; }
+.drawer { width: min(540px, 100%); height: 100%; overflow: auto; background: var(--card); color: var(--navy); padding: 18px;
+	border-left: 4px solid var(--orange); box-shadow: -4px 0 24px rgba(0, 0, 0, .3); font: 9pt Verdana, sans-serif; box-sizing: border-box; }
+.drawer h1 { font-size: 14pt; font-variant: small-caps; color: var(--navy); margin: 0 0 12px; }
+.drawer h2 { font-size: 11pt; font-variant: small-caps; color: var(--navy); margin: 16px 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+.drawer a { color: var(--link); }
+.drawer .close { float: right; }
+.drawer .kv { display: grid; grid-template-columns: 130px 1fr; gap: 3px 10px; font-variant-numeric: tabular-nums; }
+.drawer .kv dt { color: var(--text-secondary); }
+.drawer .kv dd { margin: 0; }
+.drawer .actions { display: grid; gap: 8px; }
+.drawer .actions .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.drawer .actions .row > span:first-child { width: 110px; color: var(--text-secondary); }
+
+/* carte */
+#admin .mapwrap { position: relative; }
+#mapc { width: 100%; height: 520px; display: block; border: 1px solid var(--edge); border-radius: 6px; background: var(--map-bg); cursor: grab; touch-action: none; }
+#mapc.drag { cursor: grabbing; }
+#admin .legend { display: flex; gap: 14px; font-size: 8pt; margin-top: 6px; flex-wrap: wrap; }
+#admin .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+#admin .legend i.sq { border-radius: 2px; }
+
+/* modération */
+#admin .moditem td.text { max-width: 420px; white-space: pre-wrap; word-break: break-word; }
+#admin .moditem img { width: 100px; height: 75px; object-fit: cover; display: block; border-radius: 3px; }
+
+.tip { position: fixed; pointer-events: none; background: var(--navy); color: #fff; border: 1px solid var(--navy-2); padding: 5px 8px; font: 8pt Verdana, sans-serif;
+	border-radius: 3px; box-shadow: 0 3px 10px rgba(0, 0, 0, .3); z-index: 60; white-space: nowrap; }

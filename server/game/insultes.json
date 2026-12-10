@@ -1,0 +1,15 @@
+{
+	"_": "Filtre des textes des joueurs (server/game/insultes.mjs, et sa copie PHP) : sans accents, en minuscules. mots : le mot entier (pluriel compris) ; debuts : tout mot qui commence ainsi ; expressions : suite de mots ; sauf : mots jamais masqués.",
+	"mots": [
+		"con", "conne", "connard", "connarde", "conard", "connasse", "conasse", "pute", "salope", "salopard", "salaud",
+		"pd", "pede", "tarlouze", "tarlouse", "fiotte", "gouine", "negre", "negresse", "negro", "bicot", "chinetoque", "niakoue",
+		"crouille", "youpin", "youpine", "pouffiasse", "poufiasse", "petasse", "grognasse", "trouduc", "fdp", "ntm", "tg", "bite",
+		"branleur", "branleuse", "cunt", "asshole", "nigger", "nigga", "faggot", "whore", "slut", "wanker"
+	],
+	"debuts": ["encul", "enfoir", "batard", "nique", "bougnoul", "fuck", "motherfuck", "bitch"],
+	"expressions": [
+		"ta gueule", "ferme ta gueule", "fils de pute", "nique ta mere", "nique ta race", "ta mere la pute", "va te faire foutre",
+		"trou du cul", "suce ma bite"
+	],
+	"sauf": ["niquel", "niquels"]
+}

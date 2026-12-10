@@ -1,0 +1,37 @@
+// Messages de mort annoncés à tous dans le chat (noyade, lave). {p} : pseudo du mort.
+// Le serveur tire un nombre au hasard (chat_death) et l'enregistre (« /mort lava 123 ») : tout le monde voit la même phrase,
+// celle de rang 123 % longueur de la liste. On peut donc ajouter ou retirer des phrases sans rien changer côté serveur.
+export const DEATHS = {
+	water: [
+		'{p} a voulu compter les poissons. Les poissons ont gagné.',
+		'{p} vient de découvrir que les kubes d\'eau ne sont pas des matelas.',
+		'Glouglou. C\'était le dernier mot de {p}.',
+		'{p} est allé chercher l\'Atlantide. Pas de retour prévu.',
+		'{p} a remplacé son oxygène par de l\'eau salée. Mauvaise idée.',
+		'{p} nage comme une enclume en béton.',
+		'Le compteur d\'oxygène a dit stop. {p} n\'a pas écouté.',
+		'{p} a sombré. Même les bulles ont fui.',
+		'{p} a été retrouvé au fond, entre deux rubis.',
+		'{p} pensait que les palmes, c\'était décoratif.',
+		'{p} a coulé plus vite qu\'un Dématérialisateur un lundi.',
+		'Les poissons organisent un banquet. Invité d\'honneur : {p}.',
+		'{p} voulait faire des ricochets, mais a oublié de lâcher le caillou.',
+		'{p} est désormais une épave. Accès libre aux plongeurs.',
+	],
+	lava: [
+		'{p} a confondu la lave avec un jacuzzi. Température : légèrement excessive.',
+		'{p} est maintenant bien cuit. À point, même.',
+		'Odeur de grillé à l\'horizon : {p} est passé par là.',
+		'{p} a voulu toucher la lave. La lave a répondu.',
+		'{p} a été transformé en kube de charbon.',
+		'{p} pensait que la Protection Kraft, c\'était pour les faibles.',
+		'{p} a fondu plus vite qu\'un glaçon en plein désert.',
+		'Quelqu\'un a commandé un {p} flambé ?',
+		'{p} a pris un bain de soleil… dans le soleil.',
+		'{p} s\'est fait cramer. Littéralement.',
+		'La lave remercie {p} pour sa participation.',
+		'{p} vient de rejoindre la lave. En petits morceaux.',
+		'{p} a sauté dans la lave. Note artistique : 0/10.',
+		'{p} brille enfin. Pendant deux secondes.',
+	],
+};

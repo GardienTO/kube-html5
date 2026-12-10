@@ -1,0 +1,10 @@
+# Eternaltwin local (docker compose : service etwin, http://localhost:50320/) : déclare Kube comme application OAuth.
+# Ces valeurs sont aussi dans ../docker-compose.yml (variables KUBE_ETWIN_* du service app). Seulement pour les tests : en ligne,
+# l'application est enregistrée par un administrateur d'Eternaltwin, qui donne le secret. Adresse de retour : <site>auth/etwin
+# en ligne ; ici l'ancienne, <site>api/etwin.php, que le serveur accepte toujours (la changer demande de relancer ce service,
+# qui perd alors ses comptes de test).
+[seed.app.kube]
+uri = "http://localhost:8090/kube/"
+oauth_callback = "http://localhost:8090/kube/api/etwin.php"
+secret = "dev_secret"
+allowed_scopes = "base"

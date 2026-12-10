@@ -1,0 +1,22 @@
+# configuration et secrets du serveur
+.env
+
+# images d'une ancienne installation (photos et avatars sont maintenant en base : tools/import_uploads.mjs)
+uploads/
+
+# fichiers générés (dist/ : site construit par npm run build)
+dist/
+cache/
+archive/
+
+# notes de travail privées (détails du serveur)
+HANDOFF.md
+
+# divers
+*.log
+*.tgz
+*.zip
+__pycache__/
+node_modules/
+.DS_Store
+Thumbs.db

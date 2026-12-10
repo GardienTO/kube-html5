@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Kube - Jouez !</title>
+<meta name="description" content="Kube : jeu 3D dans un monde de créativité cubique à votre portée ! Explorez des îles lointaines et devenez un grand architecte.">
+<link rel="icon" href="favicon.ico">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="img/app/kube-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="css/muxxu.css">
+<link rel="stylesheet" href="css/kube.css">
+<link rel="stylesheet" href="css/port.css">
+</head>
+<body>
+<div id="page" style="display:none">
+<table class="intro">
+<tr>
+	<td class="left">
+		<div class="slides" id="slides">
+			<img src="img/accueil/1.jpg" alt="" class="on" data-cap="Une ville suspendue, construite par les joueurs">
+			<img src="img/accueil/2.jpg" alt="" data-cap="Une arène décorée kube par kube">
+			<img src="img/accueil/3.jpg" alt="" data-cap="Une île flottante">
+			<img src="img/accueil/4.jpg" alt="" data-cap="Une forêt sur l'eau">
+			<img src="img/accueil/5.jpg" alt="" data-cap="Les prairies du monde de Kube">
+			<img src="img/accueil/6.jpg" alt="" data-cap="Une coulée de lave">
+			<div class="bar"><div class="nums"></div><div class="cap"></div></div>
+		</div>
+	</td>
+	<td class="right">
+		Découvrez le <b>Monde de</b> <img src="img/logo_small.png" alt="Kube" style="height:24px"> !
+		<ul>
+			<li><img src="img/icons/map2.png" alt="" width="16" height="16"> Parcourez de nouveaux horizons</li>
+			<li><img src="img/icons/decouverte1.png" alt="" width="16" height="16"> Explorez un monde sauvage</li>
+			<li><img src="img/icons/play.gif" alt=""> Modifiez votre environement</li>
+			<li><img src="img/icons/pose1.png" alt="" width="16" height="16"> Collectez les différents <i>kubes</i></li>
+			<li><img src="img/icons/gerer.gif" alt=""> Assemblez-les selon vos envies</li>
+			<li><img src="img/icons/home.gif" alt=""> Devenez un grand architecte</li>
+		</ul>
+		<a href="#" class="button" id="subscribe">S'inscrire</a>
+		<a href="#" class="button guestplay" id="guestplay" style="display:none">Jouer sans compte</a>
+		<p class="guestnote" id="guestnote" style="display:none">Essayez tout de suite : votre partie sera conservée si vous créez un compte ensuite.</p>
+	</td>
+</tr>
+</table>
+</div>
+<script type="module" src="js/pages/index.js"></script>
+</body>
+</html>

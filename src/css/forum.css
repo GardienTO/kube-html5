@@ -1,0 +1,100 @@
+/* data.muxxu.com/css/style.css (archive web, 2011) — règles des forums Muxxu, images dans img/muxxu/basic */
+table.nicetable { border-collapse : collapse; margin-bottom : 10px; width : auto; }
+table.nicetable th { color : #686868; font-size : 9pt; font-variant : small-caps; text-align : left; background-position : top left; background-repeat : no-repeat; padding-bottom : 2px; letter-spacing : 3px; height : 27px; padding-left : 7px; }
+table.nicetable tbody tr { background : transparent url("/img/muxxu/basic/forumtrline.gif") repeat-x left bottom; cursor : pointer; }
+table.nicetable tbody tr:hover { background-color : #f2f5f8; }
+table.nicetable td { height : 30px; padding-left : 5px; }
+table.nicetable td.date, table.nicetable td.user { font-size : 8pt; }
+table.nicetable td.user img { vertical-align : -8%; }
+table.nicetable th.thsmall { background-image : url("/img/muxxu/basic/tables/th_b.gif"); width : 62px; }
+table.nicetable th.thnormal { background-image : url("/img/muxxu/basic/tables/th_c.gif"); width : 92px; }
+table.nicetable th.thmiddle { background-image : url("/img/muxxu/basic/tables/th_f.gif"); width : 164px; }
+table.nicetable th.thbig { background-image : url("/img/muxxu/basic/tables/th_o.gif"); width : 259px; }
+table.nicetable th.thbigger { background-image : url("/img/muxxu/basic/tables/th_h.png"); width : 301px; }
+table.nicetable th.thverybig { background-image : url("/img/muxxu/basic/tables/th_n.png"); width : 514px; }
+.buttongreen { width : 87px; height : 28px; background-image : url("/img/muxxu/basic/buttons/buttonblue_s.gif"); background-position : top left; background-repeat : no-repeat; background-color : transparent; font-size : 8pt; cursor : pointer; color : #0d5e93; line-height : 21pt; background : transparent url("/img/muxxu/basic/buttons/buttongreen_s.gif") no-repeat top left; color : #4f5a00; }
+.buttongreen:hover { color : #4f5a00; background : transparent url("/img/muxxu/basic/buttons/buttongreen_s_over.gif") no-repeat top left; }
+a.buttongreen, li.buttongreen, input.buttongreen { font-size : 8pt; background : transparent url("/img/muxxu/basic/buttons/buttongreen_s.gif") no-repeat top left; color : #4f5a00; width : 84px; height : 28px; display : block; text-align : center; line-height : 21pt; font-size : 8pt; }
+a.buttongreen:hover, li.buttongreen:hover, input.buttongreen:hover { background : transparent url("/img/muxxu/basic/buttons/buttongreen_s_over.gif") no-repeat top left; text-decoration : none; cursor : pointer; }
+.avatar40 .corneravatar40 { position : absolute; background : transparent url("/img/muxxu/basic/corneravatar40.png") no-repeat top left; width : 40px; height : 40px; }
+.forum img.favourite, .forum img.nofavourite { width : 13px; height : 13px; background-image : url("/img/muxxu/basic/misc_img.png"); background-position : -30px -189px; }
+.forum img.nofavourite { background-position : -53px -189px; }
+.forum .headforum { width : 880px; height : 60px; background-color : transparent; margin-bottom : 10px; border-radius : 5px; -moz-border-radius : 5px; -webkit-border-radius : 5px; background-image : url("/img/muxxu/basic/headforum.jpg"); background-repeat : no-repeat; }
+.forum a.linkheadforum { width : 480px; height : 60px; display : block; position : absolute; margin-left : 400px; }
+.forum h1, .forum h2, .forum h3 { margin : 0px; padding : 0px; background-image : none; height : auto; }
+.forum ul.titlesforum { font-size : 10.5pt; font-weight : bold; position : absolute; margin-top : 30px; }
+.forum ul.titlesforum li { float : left; position : relative; margin-left : 8px; padding-right : 15px; padding-top : 5px; height : 25px; background : transparent url("/img/muxxu/basic/forumseparator.gif") no-repeat top right; color : #2d89c5; }
+.forum ul.titlesforum li img { vertical-align : -10%; }
+.forum ul.titlesforum li.last { background-image : none; }
+.forum th { text-align : left; color : #686868; font-variant : small-caps; letter-spacing : 3px; font-size : 9pt; }
+.forum table.nicetable { width : 100%; }
+.forum table.nicetable td.date { width : 150px; }
+.forum table.nicetable td.title { padding-right : 10px; width : 458px; }
+.forum table.nicetable td.title img { vertical-align : -11%; }
+.forum table.nicetable tr.treaded_true, .forum table.nicetable tr.treaded_false { cursor : pointer; }
+.forum table.nicetable tr.tsub { background-image : url("/img/muxxu/basic/forumtrlinegreen.gif"); background-repeat : repeat-x; background-position : bottom left; }
+.forum table.nicetable tr.tsub td.title { font-variant : small-caps; }
+.forum table.nicetable tr.tsub td.title img { vertical-align : -7%; }
+.forum table.nicetable tr.tsub td.title a.plusicon { float : left; position : relative; margin-right : 3px; }
+.forum table.nicetable tr.sticky { background-image : url("/img/muxxu/basic/forumtrlinered.gif"); background-repeat : repeat-x; background-position : bottom left; }
+.forum table.nicetable tr.sticky td.title { width : 458px; font-variant : small-caps; }
+.forum table.nicetable tr.sticky td.title img { vertical-align : -7%; }
+.forum table.nicetable tr.treaded_true td { color : #8f8e8c; }
+.forum table.nicetable tr.treaded_true td a { color : #6ca6c9; }
+.forum table.nicetable tr.treaded_false td.title { font-weight : bold; }
+.forum table.nicetable tr:hover td.title a.title { text-decoration : underline; color : #2d89c5; }
+.forum th.forummainth, .forum th.forummesth, .forum th.forumauthorth, .forum th.forumdateth { height : 27px; background-repeat : no-repeat; background-position : 4px 0px; padding-left : 10px; }
+.forum th.forummainth { background-image : url("/img/muxxu/basic/tables/th_k.png"); padding-left : 40px; background-position : top left; width : 458px; }
+.forum th.forummesth { background-image : url("/img/muxxu/basic/tables/th_m.png"); width : 49px; }
+.forum th.forumauthorth { background-image : url("/img/muxxu/basic/tables/th_l.png"); width : 80px; }
+.forum th.forumdateth { background-image : url("/img/muxxu/basic/tables/th_e.gif"); width : 191px; }
+.forum .pagination { width : 300px; }
+.forum .pagination .back, .forum .pagination .next { margin-top : 1px; }
+.forum .menuforum { margin-top : 10px; margin-bottom : 50px; }
+.forum .menuforum li { float : left; position : relative; margin-right : 10px; }
+.forum .menuforum li.search { width : 250px; }
+.forum .menuforum li.search .buttongreen { float : right; }
+.forum .menuforum li.markread { float : right; position : relative; margin-right : 285px; margin-top : 0px; }
+.forum .menuforum li.browsemiddle { margin-top : 3px; }
+/* pages d'un sujet (portage) : « Page 1, 2, 3, ..., 22, 23, 24, Suivante », à droite, comme sur Prizee */
+.forum .fpages { text-align : right; margin : 6px 2px 8px; font-size : 10pt; color : #424242; }
+.forum .fpages b { color : #000; }
+.forum .fpages a.fpg { color : #2d89c5; font-weight : bold; text-decoration : underline; }
+.forum .fpages a.fpg:hover { text-decoration : none; }
+.forum .fpages a.fpg.nav { font-weight : normal; }
+.forum .menuforum .field { border : 1px solid #b6be79; background-color : #fff; padding : 3px; border-bottom-left-radius : 5px; -moz-border-radius-bottomleft : 5px; -webkit-border-bottom-left-radius : 5px; border-bottom-right-radius : 5px; -moz-border-radius-bottomright : 5px; -webkit-border-bottom-right-radius : 5px; }
+.forum .menuforum input.inputbox { border : 1px solid #589dd0; height : 20px; padding-left : 1px; }
+.forum .menuforum li.veryright { float : right; position : relative; margin : 0px; padding : 0px; }
+.forum .menuforum li.nright { float : right; position : relative; }
+.forum .menuforum img { vertical-align : -9%; }
+.forum ul.msg li { background : transparent url("/img/muxxu/basic/messhadow.gif") no-repeat bottom left; padding-bottom : 4px; margin-bottom : 10px; }
+.forum ul.msg .even .msgcont { background : #dfeaf2 url("/img/muxxu/basic/messdark.gif") no-repeat 1px 1px; }
+.forum ul.msg .even .corneravatar40 { background-image : url("/img/muxxu/basic/corneravatar40b.png"); }
+.forum ul.msg .msgcont { background : #eff4f9 url("/img/muxxu/basic/messclair.gif") no-repeat 1px 1px; padding-top : 3px; padding-bottom : 3px; border : 1px solid #91c1e4; border-radius : 5px; -moz-border-radius : 5px; -webkit-border-radius : 5px; }
+.forum ul.msg .msgcont .separator { background : transparent url("/img/muxxu/basic/profilseparator.gif") repeat-y 160px 0px; }
+.forum ul.msg .msgcont .header { width : 160px; float : left; position : relative; border-bottom-left-radius : 5px; -moz-border-radius-bottomleft : 5px; -webkit-border-bottom-left-radius : 5px; border-top-left-radius : 5px; -moz-border-radius-topleft : 5px; -webkit-border-top-left-radius : 5px; }
+.forum ul.msg .msgcont .header .avatar40 { margin-left : 7px; margin-top : 5px; }
+.forum ul.msg .msgcont .header .writername { margin-left : 52px; width : 80px; padding-top : 3px; height : 35px; }
+.forum ul.msg .msgcont .header .writername p { margin : 0px; padding : 0px; width : 140px; }
+.forum ul.msg .msgcont .header .writername p.second { font-size : 8pt; font-weight : normal; margin-top : 22px; padding-left : 2px; }   /* points, « Modérateur » : sous la première lettre du pseudo */
+.forum ul.msg .msgcont .header .customtitle { width : 120px; margin-top : 1px; margin-left : 10px; font-size : 7pt; }
+.forum ul.msg .msgcont .header .links { width : 95px; height : 18px; position : absolute; border : 1px solid transparent; }
+.forum ul.msg .msgcont .header .links img { vertical-align : middle; }
+.forum ul.msg .msgcont .header .links p { padding-left : 1px; }
+.forum ul.msg .msgcont .header .post:hover { width : 95px; height : 18px; background-color : transparent; position : absolute; border : 1px solid transparent; }
+.forum ul.msg .msgcont .header .post:hover .hovergo { display : inline; }
+.forum ul.msg .msgcont .header .date { margin : 0px; padding : 0px; font-size : 7pt; margin : 9px 0px 0px 7px; }
+.forum ul.msg .msgcont .contentforum { margin-left : 160px; padding : 1px 7px 7px 10px; line-height : 14pt; }
+.forum ul.msg .msgcont .contentforum a { text-decoration : underline; font-variant : small-caps; }
+.forum ul.msg .msgcont .contentforum img { vertical-align : -17%; }
+.forum ul.msg .msgcont .contentforum strong { color : #798a00; }
+.avatar60 { position : absolute; cursor : pointer; }
+.avatar60 .corneravatar60 { position : absolute; background : url("/img/muxxu/basic/corneravatar60.png") no-repeat top left; width : 60px; height : 60px; }
+.avatar60 img { width : 60px; height : 60px; }
+/* compléments (design.css) */
+.avatar40 { position: absolute; cursor: pointer; }
+.avatar40 img { width: 40px; height: 40px; }
+.forum .headforum { position: relative; }
+.forum img.gameforum { display: block; border-radius: 5px; }
+.forum ul.titlesforum { margin-top: 30px; top: 0; left: 0; z-index: 1; }
+.forum ul.titlesforum li a { color: #2d89c5; }

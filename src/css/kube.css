@@ -1,0 +1,1005 @@
+/* data.kube.muxxu.com/css/style.css?v=23 (archive web, 2012) — feuille de style d'origine de Kube */
+@font-face {
+	font-family : "kubefont";
+	src : url("/img/pf_tempesta_five_condensed.ttf");
+}
+body {
+	background : transparent url("/img/bg_repeat.gif") repeat scroll left top;
+}
+body, td, input, textarea, select {
+	color : #0b376e;
+}
+body.inframe .mxhead {
+	background-image : url("/img/head_inframe.jpg");
+}
+p {
+	font-size : 11pt;
+}
+.mxtophead {
+	background : transparent url("/img/head_bg_repeat.jpg") repeat-x 0px 34px;
+}
+.mxhead {
+	background : transparent url("/img/head.jpg") no-repeat top left;
+}
+.mxhead a.logo {
+	margin-top : 0px;
+	margin-left : 8px;
+	outline : none;
+	width : 883px;
+	height : 120px;
+}
+.mxtopmaincontent {
+	background : transparent url("/img/maintop.gif") no-repeat top left;
+	padding-top : 11px;
+}
+.mxbordermaincontent {
+	background : transparent url("/img/maincontent.gif") repeat-y top left;
+}
+.mxbottommaincontent {
+	background : transparent url("/img/mainbottom.gif") no-repeat bottom left;
+	padding-bottom : 16px;
+}
+.mxbottommaincontent .mxcontent {
+	padding : 10px 20px;
+}
+.mxcontent, h1, h2 {
+	color : #0b376e;
+}
+a {
+	color : #fff;
+}
+.table a {
+	color : #2D89C5;
+}
+pre {
+	border-color : #0b376e;
+}
+.button {
+	color : #fff;
+	margin-right : 5px;
+	background-image : none;
+	background-color : #062f5b;
+	font-size : 10pt;
+	font-weight : bold;
+	border-top : 1px solid #446f9d;
+	border-left : 1px solid #446f9d;
+	border-bottom : 1px solid #033a75;
+	border-right : 1px solid #033a75;
+	width : 150px;
+	display : block;
+	margin : auto;
+	line-height : 20pt;
+}
+.button img {
+	vertical-align : -10%;
+}
+.button:hover {
+	background-image : none;
+	background-color : #205b99;
+}
+a.button {
+	color : #fff;
+	line-height : 21pt;
+	height : 26px;
+}
+img.helpic {
+	cursor : help;
+	vertical-align : middle;
+}
+input, textarea {
+	border : 1px solid #0b376e;
+	padding : 3px;
+}
+.timer {
+	padding-left : 25px;
+	padding-top : 3px;
+	padding-bottom : 3px;
+	background : transparent url("/img/icons/swatch.gif") no-repeat top left;
+	font-weight : bold;
+	color : #0b376e;
+}
+p {
+	margin : 10px 0px;
+}
+h1 {
+	margin : 0px 0px 5px 0px;
+}
+p.name {
+	margin : 0px;
+	padding : 0px;
+	position : absolute;
+	font-size : 18pt;
+	vertical-align : top;
+	font-variant : small-caps;
+	margin-top : -9px;
+}
+span.pos {
+	vertical-align : super;
+	font-size : small;
+}
+p.name:first-letter {
+	font-size : 28pt;
+	text-transform : capitalize;
+	vertical-align : -20%;
+}
+h1.zone p.name {
+	font-size : 18pt;
+	position : absolute;
+	margin-left : 90px;
+	margin-top : -6px;
+	vertical-align : middle;
+}
+h1.zone p.name:first-letter {
+	font-size : 18pt;
+	vertical-align : bottom;
+}
+.mxmainmenu {
+	margin-top : 123px;
+}
+.mxmainmenu li {
+	padding-right : 40px;
+	margin-right : 30px;
+}
+.mxmainmenu li a {
+	font-family : kubefont, "trebuchet ms";
+	font-size : 16px;
+	color : #ddd;
+	text-shadow : #000 1px 1px 0px,#000 -1px -1px 0px;;
+}
+.mxmainmenu li img {
+	vertical-align : -15%;
+}
+.mxmainmenu li a:hover {
+	color : #ffbf1f;
+	text-shadow : #000 1px 1px 0px,#000 -1px -1px 0px;;
+}
+.mxmainmenu li a.active {
+	text-shadow : #000 1px 1px 0px,#000 -1px -1px 0px;;
+}
+.mxmainmenu ul.mxappmenu li h1 {
+	margin : 0px;
+	padding : 0px;
+}
+.mxmainmenu ul.mxappmenu li img {
+	position : relative !important;
+	margin : 0px;
+	padding : 0px;
+	vertical-align : middle;
+}
+table.intro {
+	width : 765px;
+	margin : auto;
+}
+table.intro td {
+	padding : 15px;
+	vertical-align : top;
+	font-size : 11pt;
+}
+table.intro td.left {
+	background : url("/img/bg.jpg") no-repeat;
+	margin : 0px;
+	padding : 10px;
+}
+table.intro td.right {
+	padding-top : 30px;
+}
+table.intro td.right ul {
+	margin : 10px;
+	list-style : none;
+}
+table.intro td.right li {
+	margin : 0px 0px 8px 0px;
+}
+table.intro td.right li img {
+	vertical-align : -17%;
+}
+table.intro td.right img {
+	vertical-align : middle;
+}
+p.warn, #tuto {
+	width : 600px;
+	color : white;
+	text-align : center;
+	margin : 0px auto 0px auto;
+	background : #44526F url("/img/icons/tuto.gif") no-repeat 15px 15px;
+	padding : 5px;
+	padding-left : 35px;
+	border-radius : 10px;
+	-moz-border-radius : 10px;
+	-webkit-border-radius : 10px;
+	min-height : 40px;
+}
+.game {
+	position : relative;
+	background : url("/img/inventory.png") no-repeat;
+	margin-left : 34px;
+	margin-top : 20px;
+	width : 812px;
+	height : 320px;
+}
+.game #swf_kube, .game #swf_minimap, .game #panel, .game #text {
+	position : absolute;
+}
+.game #swf_kube {
+	background : url("/img/bg.jpg") no-repeat 196px 0px;
+}
+.game #swf_kube p {
+	text-align : center;
+	margin-left : 210px;
+	margin-top : 120px;
+	width : 406px;
+	height : 200px;
+	color : white;
+	font-size : 8pt;
+}
+.game #swf_minimap {
+	margin-left : 616px;
+	width : 196px;
+	height : 190px;
+	z-index : 1;
+}
+.game #swf_minimap p {
+	display : none;
+}
+.game #panel {
+	margin-left : 616px;
+	background : url("/img/panneau.jpg");
+	width : 196px;
+	height : 320px;
+}
+.game #infos {
+	margin : 195px 20px 10px 20px;
+	height : 100px;
+	overflow : hidden;
+	color : white;
+}
+.game #infos .warning {
+	color : red;
+	font-weight : bold;
+	padding : 5px;
+}
+.game #infos .notice {
+	color : #0f0;
+	font-weight : bold;
+	padding : 5px;
+}
+.game .zone a.button {
+	position : absolute;
+	margin-left : 85px;
+	margin-top : 0px;
+	width : 60px;
+	height : 15px;
+	font-size : 9pt;
+	line-height : 10pt;
+	font-variant : small-caps;
+}
+.game .zone .more a.button {
+	margin-left : 135px;
+	margin-top : 40px;
+	width : 15px;
+}
+.game .zone .pos {
+	color : #ccc;
+	font-size : 8pt;
+}
+.game .zone .tleft, .game .zone .user {
+	color : #aaa;
+	font-size : 8pt;
+}
+.game .zone .name {
+	font-weight : bold;
+	overflow : hidden;
+}
+.game .zone .desc {
+	font-style : italic;
+	font-size : 8pt;
+}
+.game #text {
+	margin-left : 616px;
+	margin-top : 5px;
+	padding : 5px;
+	background-color : #44526F;
+	width : 182px;
+	height : 300px;
+	overflow : auto;
+	color : white;
+	font-size : 8pt;
+}
+.game #text .zone .more {
+	display : none;
+}
+.game #text .close {
+	position : absolute;
+	margin-top : 0px;
+	margin-left : 150px;
+	width : 16px;
+	height : 16px;
+	background : url("/img/icons/suppr.gif");
+	text-decoration : none;
+}
+#swf_map {
+	width : 778px;
+	padding-left : 6px;
+	padding-top : 6px;
+	padding-bottom : 10px;
+	margin-left : 40px;
+	background : transparent url("/img/frame_map.gif") no-repeat top left;
+}
+div.help {
+	margin-left : 140px;
+	width : 500px;
+	background-color : transparent;
+	background-image : none;
+}
+.viewZone {
+	background-color : #44526F;
+	width : 300px;
+	padding : 10px;
+	margin-left : 30px;
+	margin-bottom : 10px;
+	border-radius : 10px;
+	-moz-border-radius : 10px;
+	-webkit-border-radius : 10px;
+}
+.box1top {
+	background : transparent url("/img/box1top.gif") no-repeat top left;
+	padding-top : 8px;
+	width : 242px;
+}
+.box1top .box1bg {
+	padding-top : 1px;
+	background : transparent url("/img/box1bg.gif") repeat-y top left;
+}
+.box1top .box1bottom {
+	background : transparent url("/img/box1bottom.gif") no-repeat bottom left;
+	padding : 0px 10px 6px 10px;
+}
+ul.shop {
+	margin-left : 30px;
+}
+ul.shop li {
+	width : 242px;
+	float : left;
+	position : relative;
+	min-height : 150px;
+	margin-left : 20px;
+	margin-bottom : 20px;
+}
+ul.shop li .box1bottom {
+	min-height : 175px;
+}
+ul.shop h2 {
+	font-size : 13pt;
+	font-variant : small-caps;
+	border-bottom : 1px solid #0b376e;
+	line-height : 12pt;
+	margin-left : 65px;
+	margin-top : 3px;
+}
+ul.shop img.item {
+	position : absolute;
+}
+ul.shop p.price {
+	text-align : right;
+	margin-top : 6px;
+	font-size : 10pt;
+}
+ul.shop p.price img {
+	vertical-align : -17%;
+}
+ul.shop p.desc {
+	font-size : 9pt;
+	position : absolute;
+	margin-top : 60px;
+	width : 217px;
+	text-align : justify;
+	margin-left : 3px;
+}
+ul.shop a.button {
+	margin-top : 5px;
+}
+.tiptop {
+	background : transparent url("/img/tiptop.png") no-repeat top left;
+	padding-top : 16px;
+	color : #0b376e;
+}
+.tiptop .tipbottom {
+	background : transparent url("/img/tipbottom.png") no-repeat bottom left;
+	padding-bottom : 21px;
+}
+.tiptop .tipbottom .tipbg {
+	background : transparent url("/img/tipbg.png") repeat-y top left;
+	padding-right : 15px;
+	padding-left : 12px;
+}
+.tiptop .tipbottom .tipbg span {
+	color : #0b376e;
+}
+.tiptop .tipbottom .tipbg h1 {
+	margin-top : -3px;
+	background : transparent url("/img/icons/help.gif") no-repeat center left;
+	padding-left : 20px;
+	line-height : 10pt;
+	color : #0b376e;
+	font-variant : small-caps;
+	font-size : 13pt;
+	overflow : hidden;
+	width : 215px;
+}
+.tiptop .tipbottom .tipbg p {
+	padding : 3px;
+}
+.tiptop .tipbottom .tipbg .cost .res {
+	float : left;
+}
+.tiptop .tipbottom .tipbg img {
+	vertical-align : -25%;
+}
+.sitePopup {
+	border-style : none;
+	width : 660px;
+	background : transparent url("/img/popuptop.gif") no-repeat top left;
+	padding-top : 17px;
+	margin-top : 200px;
+}
+.sitePopup .popupbottom {
+	background : transparent url("/img/popupbottom.gif") no-repeat left bottom;
+	padding-bottom : 14px;
+}
+.sitePopup .popupbottom .popupbg {
+	background : transparent url("/img/popupbg.gif") repeat-y top left;
+	padding : 5px;
+}
+.sitePopup .signimage {
+	background-image : none;
+	padding-bottom : 5px;
+}
+.sitePopup p {
+	text-align : center;
+	margin-bottom : 15px;
+	padding-left : 10px;
+	padding-right : 10px;
+}
+.sitePopup p img {
+	vertical-align : -17%;
+}
+.sitePopup p a {
+	color : #0b376e;
+}
+.box2top {
+	background : transparent url("/img/box2top.gif") no-repeat top left;
+	padding-top : 8px;
+	width : 419px;
+}
+.box2top .box2bg {
+	padding-top : 1px;
+	background : transparent url("/img/box2bg.gif") repeat-y top left;
+}
+.box2top .box2bottom {
+	background : transparent url("/img/box2bottom.gif") no-repeat bottom left;
+	padding : 0px 15px 10px 15px;
+}
+.worldkube {
+	margin : 0px;
+	padding : 0px;
+	background : transparent url("/img/worldkube.gif") no-repeat top left;
+	padding-top : 15px;
+	padding-bottom : 1px;
+	padding-left : 80px;
+	margin-top : -10px;
+}
+ul.zones li.ulzones {
+	width : 419px;
+	margin-bottom : 10px;
+	float : left;
+	position : relative;
+	margin-right : 5px;
+	margin-left : 5px;
+}
+ul.zones .box2bottom {
+	min-height : 135px;
+}
+ul.zones h1 {
+	font-size : 15pt;
+	margin : 5px 0px 0px 0px;
+}
+ul.zones h1 em {
+	font-weight : normal;
+}
+ul.zones p.originrig {
+	font-size : 10pt;
+	margin : 0px;
+	padding : 0px;
+	margin-bottom : 5px;
+	color : #0b376e;
+}
+ul.zones p.originrig a {
+	font-variant : small-caps;
+	font-weight : bold;
+}
+ul.zones .timer {
+	display : inline;
+}
+ul.zones p.originrig {
+	float : right;
+	position : relative;
+}
+ul.zones table.choose {
+	border-collapse : collapse;
+	width : 100%;
+	margin-bottom : 10px;
+}
+ul.zones table.choose td {
+	vertical-align : top;
+}
+ul.zones .desc {
+	width : 380px;
+	height : 85px;
+	padding-top : 10px;
+	padding-left : 5px;
+	padding-bottom : 3px;
+	font-size : 9pt;
+	overflow : auto;
+	border : 1px dashed #796787;
+	margin-bottom : 5px;
+	margin-top : 5px;
+}
+ul.zones .button {
+	margin-bottom : 5px;
+	margin-left : 120px;
+}
+ul.zones p.porig {
+	margin : 0px;
+	padding : 0px;
+	font-weight : bold;
+	margin-bottom : 5px;
+	font-size : 10pt;
+	color : #0c6f28;
+	display : inline;
+}
+ul.zones p.porig img {
+	vertical-align : top;
+}
+ul.zones p.porigred {
+	color : #a00c0c;
+}
+a.gest {
+	text-decoration : none;
+}
+a.gest span {
+	text-decoration : underline;
+}
+a.gest img {
+	vertical-align : middle;
+}
+ul.actions {
+	outline : 1px solid black;
+}
+ul.actions .button {
+	width : 100px;
+	height : 25px;
+	font-weight : normal;
+	font-size : 8pt;
+}
+img.image {
+	border : 1px solid #0b376e;
+	background : transparent none no-repeat top left;
+	width : 100px;
+	height : 75px;
+	float : left;
+	position : relative;
+	margin-right : 10px;
+}
+.idimage {
+	float : left;
+	position : relative;
+	background : transparent url("/img/loc/fr/frame.gif") no-repeat top left;
+	width : 211px;
+	height : 161px;
+}
+.idimage img {
+	width : 200px;
+	height : 150px;
+	padding-left : 5px;
+	padding-top : 5px;
+}
+table.maininfo {
+	margin-left : 260px;
+}
+table.maininfo th {
+	font-variant : small-caps;
+	text-align : left;
+	padding-right : 10px;
+}
+table.maininfo .field {
+	width : 250px;
+}
+table.maininfo textarea {
+	width : 250px;
+	height : 70px;
+}
+table.maininfo td {
+	padding-bottom : 8px;
+	padding-right : 10px;
+}
+table.maininfo .timer {
+	border : 1px solid #0b376e;
+	padding-top : 2px;
+	background-position : 2px 0px;
+}
+.bgdesc, p.text {
+	background : #44526f url("/img/box3bg.jpg") no-repeat top left;
+	border : 1px solid #0b376e;
+	color : #fff;
+	margin-bottom : 15px;
+	margin-top : 10px;
+	padding : 5px;
+	padding-left : 10px;
+}
+.bgdesc h2, p.text h2 {
+	font-size : 11pt;
+	margin-top : 5px;
+	color : #fff;
+}
+table.table {
+	border-collapse : collapse;
+	margin : 10px auto;
+	background-color : #0b3d7b;
+	border : 1px dashed #0b376e;
+}
+table.table img {
+	vertical-align : bottom;
+}
+table.table th {
+	background : transparent url("/img/th.gif") repeat-x top left;
+}
+table.table td {
+	border-bottom : 1px solid #033a75;
+	color : #fff;
+	padding : 12px 20px;
+	text-align : center;
+	background-color : #9693bf;
+}
+table.table td a {
+	color : #fff;
+}
+table.table th {
+	padding : 8px 15px;
+	font-variant : small-caps;
+	background-color : #6c676d;
+	color : #fff;
+}
+table.table th.playe {
+	padding : 0px 35px;
+	background : transparent url("/img/th.gif") repeat-x top left;
+}
+table.table .pla {
+	position : absolute;
+	width : 15px;
+	height : 31px;
+	background : transparent url("/img/td.gif") repeat-y 5px 0px;
+	margin-left : -36px;
+	margin-top : -7px;
+}
+table.table td.playe {
+	background : #9693bf url("/img/td.gif") repeat-y 5px 0px;
+}
+table.table td.fintd {
+	background : #9693bf url("/img/td.gif") repeat-y 5px 0px;
+}
+table.sear {
+	margin : 15px auto;
+}
+.box4top {
+	background : transparent url("/img/box4top.gif") no-repeat top left;
+	padding-top : 8px;
+	width : 848px;
+	color : #fff;
+	margin : auto;
+}
+.box4top .box4bg {
+	padding-top : 1px;
+	background : transparent url("/img/box4bg.gif") repeat-y top left;
+}
+.box4top .box4bottom {
+	background : transparent url("/img/box4bottom.gif") no-repeat bottom left;
+	padding : 0px 4px 6px 4px;
+}
+.tseparator {
+	background : transparent url("/img/tseparator.gif") repeat-x bottom center;
+}
+table.plsheet {
+	border-collapse : collapse;
+	width : 100%;
+}
+table.plsheet h1.player {
+	font-size : 16pt;
+	line-height : 15pt;
+}
+table.plsheet h1.player:first-letter {
+	text-transform : capitalize;
+	font-size : 18pt;
+}
+table.plsheet td {
+	vertical-align : top;
+}
+table.plsheet td.info1 {
+	padding-top : 7px;
+}
+table.plsheet td.info2, table.plsheet td.info3 {
+	padding-top : 0px;
+}
+table.plsheet td.avatar {
+	padding-top : 10px;
+	width : 110px;
+	padding-left : 15px;
+	height : 138px;
+}
+table.plsheet td.info1 {
+	width : 250px;
+	padding-left : 15px;
+}
+table.plsheet td.info1 a.admin {
+	font-size : x-small;
+	position : absolute;
+	margin-left : 5px;
+}
+table.plsheet td.info2 {
+	width : 250px;
+}
+table.plsheet td.info3 {
+	width : 210px;
+}
+table.plsheet li a img {
+	border : 1px solid #0f3e74;
+}
+table.plsheet img.delete {
+	border-style : none;
+}
+table.plsheet img.helpic {
+	vertical-align : -10%;
+}
+table.plsheet table.locphot {
+	border-collapse : collapse;
+	margin-bottom : 10px;
+	margin-left : 13px;
+}
+table.plsheet table.locphot td {
+	padding-top : 10px;
+}
+table.plsheet table.locphot td.location {
+	width : 180px;
+}
+table.plsheet table.locphot td.location ul {
+	padding-top : 1px;
+}
+table.plsheet table.locphot td.location ul li {
+	margin-left : 5px;
+	margin-right : 10px;
+	padding : 3px 3px 3px 20px;
+	background : #0b376e url("/img/icons/decouverte1.png") no-repeat 2px 3px;
+	margin-bottom : 5px;
+}
+table.plsheet table.locphot td.location ul li p {
+	margin : 0px;
+	padding : 0px;
+	width : 120px;
+	overflow : hidden;
+	font-size : 8pt;
+	color : #fff;
+}
+table.plsheet table.locphot td.location ul li p span {
+	text-decoration : underline;
+}
+table.plsheet table.locphot td.location ul li p span.pos {
+	vertical-align : middle;
+	text-decoration : none;
+	font-size : 8pt;
+}
+table.plsheet table.locphot td.location ul li:hover {
+	background-color : #205b99;
+	cursor : pointer;
+}
+table.plsheet h2 {
+	margin-top : 9px;
+	font-size : 12pt;
+	font-weight : normal;
+}
+.editzone {
+	width : 800px;
+	margin-left : 40px;
+}
+ul.gallery {
+	margin-top : 10px;
+}
+ul.gallery li {
+	float : left;
+	position : relative;
+	margin-left : 8px;
+	margin-right : 7px;
+	margin-bottom : 15px;
+	background : transparent url("/img/photobg.gif") no-repeat top left;
+	padding : 5px;
+	cursor : pointer;
+}
+ul.gallery li p {
+	margin : 0px;
+	padding : 0px;
+	font-size : 9pt;
+	text-align : center;
+	width : 100px;
+	height : 20px;
+	overflow : hidden;
+}
+ul.gallery li p a {
+	color : #0b376e;
+}
+.avatar110 {
+	position : absolute;
+	cursor : pointer;
+}
+.avatar110 .corneravatar110 {
+	position : absolute;
+	background : url("/img/corneravatar110.png") no-repeat top left;
+	width : 110px;
+	height : 110px;
+}
+.avatar110 img {
+	width : 110px;
+	height : 110px;
+}
+.thephoto {
+	text-align : center;
+}
+.thephoto img {
+	border : 2px solid #0b376e;
+	max-width : 856px;
+}
+.thephoto p.buttons {
+	width : 330px;
+	margin : auto;
+}
+.fl {
+	float : left;
+	position : relative;
+	margin-left : 10px;
+}
+.guide h2 {
+	font-variant : small-caps;
+	margin-top : 15px;
+	font-size : 17pt;
+}
+.guide h3 {
+	font-size : 14pt;
+	margin : 20px 0px;
+}
+.guide .helpimg {
+	float : left;
+	position : relative;
+}
+.guide span.more {
+	font-size : 17pt;
+}
+.guide img {
+	vertical-align : -17%;
+}
+.guide ul {
+	margin-left : 15px;
+	margin-right : 15px;
+}
+.guide ul li {
+	margin : 0px;
+	padding : 10px;
+	background-color : #9693bf;
+	border : 1px solid #454a6b;
+}
+.guide em {
+	font-variant : small-caps;
+	font-weight : bold;
+}
+.muxxumaintain h1 {
+	margin : 0px;
+	padding : 0px;
+	font-size : 18pt;
+	font-variant : small-caps;
+	margin-top : -9px;
+	background : transparent url("/img/h1.gif") no-repeat 1px 7px;
+}
+.muxxumaintain h1:first-letter {
+	font-size : 28pt;
+	text-transform : capitalize;
+	vertical-align : -20%;
+}
+.tadmin th {
+	background-image : none !important;
+	border-bottom : 1px solid #0b376e;
+}
+.tadmin input {
+	width : 50px;
+}
+.tadmin td {
+	padding : 0px 0px 2px 4px !important;
+	text-align : left !important;
+}
+body.ie6 ul.shop li {
+	height : 175px;
+}
+body.ie6 .box1top .box1bottom {
+	height : 175px;
+}
+body.ie6 .mxbordermaincontent {
+	height : 5px;
+	border-style : none;
+}
+body.ie6 p.name {
+	font-size : 16pt;
+	vertical-align : middle;
+	margin-top : -3px;
+}
+body.ie6 p.name:first-letter {
+	font-size : 18pt !important;
+	text-transform : none;
+	vertical-align : middle;
+}
+body.ie6 span.pos {
+	vertical-align : middle;
+}
+body.ie6 table.locphot td.location ul li {
+	background-position : top left;
+}
+body.ie6 .corneravatar110 {
+	background-image : none;
+	filter : progid:DXImageTransform.Microsoft.AlphaImageLoader(src='http://kube.muxxu.com/img/corneravatar110.png', sizingMethod='crop');
+}
+body.ie7 .sitePopup .signimage {
+	background-image : url("/img/pixel.gif");
+}
+body.ie7 p.name {
+	margin : 0px;
+	padding : 0px;
+	position : absolute;
+	font-size : 18pt;
+	font-variant : small-caps;
+	margin-top : -18px;
+}
+body.ie7 span.pos {
+	vertical-align : super;
+	font-size : small;
+}
+body.ie7 p.name:first-letter {
+	font-size : 28pt;
+	text-transform : capitalize;
+}
+body.ie7 td.avatar {
+	padding-top : 10px;
+	width : 80px;
+	padding-left : 15px;
+	height : 138px;
+}
+body.ie7 .button {
+	line-height : 10pt;
+}
+body.ie7 a.button {
+	line-height : 19pt;
+}
+body.ie7 table.plsheet td.avatar {
+	padding-right : 30px;
+}
+body.ie8 .sitePopup .signimage {
+	background-image : url("/img/pixel.gif");
+}
+body.ie8 td.avatar {
+	padding-top : 10px;
+	width : 80px;
+	padding-left : 15px;
+	height : 138px;
+}
+body.ie8 .button {
+	line-height : 10pt;
+}
+body.ie8 a.button {
+	line-height : 19pt;
+}
+body.ie8 table.plsheet td.avatar {
+	padding-right : 30px;
+}

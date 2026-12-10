@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="darkreader-lock"><!-- pas de mode nuit forcé (Brave...) : il inverse la jauge et les boutons du jeu -->
+<title>Kube - Jouez !</title>
+<link rel="icon" href="favicon.ico">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="img/app/kube-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="css/muxxu.css">
+<link rel="stylesheet" href="css/kube.css">
+<link rel="stylesheet" href="css/port.css">
+</head>
+<body>
+<div id="page" style="display:none">
+	<p id="tuto"></p>
+	<div class="game" id="game">
+		<div id="inv">
+			<div id="bt-hand" title="Main : prendre des kubes (Échap)"></div>
+			<div id="bt-photo" title="Prendre une photo"></div>
+			<div id="inv-slots"></div>
+			<div id="bt-left"></div>
+			<div id="bt-right"></div>
+		</div>
+		<div id="swf_kube">
+			<canvas id="view"></canvas>
+			<div id="loading">Chargement du Monde...</div>
+			<script>/* ciel du dernier chargement (Game.paintLoading), dès le premier affichage : pas de fond par défaut avant */
+				try { const l = JSON.parse(localStorage.getItem('kube.loadingSky' + (/[?&]origine\b/.test(location.search) ? '.musee' : '')) || 'null'), e = document.getElementById('loading');
+					if (l && l.bg) { e.style.background = l.bg; e.style.color = l.color || ''; e.style.textShadow = l.shadow || ''; } } catch (e) { }</script>
+			<div id="fps"></div>
+		</div>
+		<div id="panel">
+			<div id="gauge"><div id="gauge-fill"></div></div>
+			<canvas id="minimap" width="150" height="150"></canvas>
+			<div id="infos"></div>
+		</div>
+		<div id="text"></div>
+		<div id="tip"></div>
+	</div>
+	<div class="portopts">
+		<a href="#" id="fsbtn">Plein écran (Entrée)</a>
+		<a href="#" id="lightbtn" hidden title="Régler la lumière des modes de la Montre Kwatch (touche L) : luminosité, soleil, ombres, couleurs">Lumière ▾</a>
+		<label title="Pleine résolution et autant d'images par seconde que l'écran le permet. Décoché : l'image de 2010 (400 × 300, 40 images par seconde)"><input type="checkbox" id="opt-hd"> Mode HD</label>
+		<label title="Clic gauche : prendre le kube sous le curseur ; clic droit : y poser le kube choisi ; molette : changer de kube"><input type="checkbox" id="opt-mouse"> Contrôles modernes</label>
+		<label class="onlineonly" title="Afficher les autres joueurs dans le monde"><input type="checkbox" id="opt-players"> Joueurs</label>
+		<label title="Champ de vision. « Originale » reproduit le moteur de 2010 ; les vues larges montrent bien plus du décor, surtout en plein écran">Vue
+			<select id="opt-fov">
+				<option value="0">Originale (60°)</option>
+				<option value="70">Large</option>
+				<option value="90">Très large</option>
+				<option value="110">Extrême</option>
+			</select></label>
+	</div>
+	<div class="portopts lightpanel" id="lightpanel" hidden>
+		<b id="light-mode"></b>
+		<label title="L'image entière, plus sombre ou plus claire">Luminosité <input type="range" data-k="exp" min="0.5" max="1.8" step="0.05"> <span></span></label>
+		<label title="La force de la lumière directe du soleil (ou de la lune) : des ombres plus ou moins marquées">Soleil <input type="range" data-k="sun" min="0" max="2" step="0.05"> <span></span></label>
+		<label title="La clarté des endroits à l'ombre">Ombres <input type="range" data-k="amb" min="0.3" max="2.5" step="0.05"> <span></span></label>
+		<label title="Les couleurs, du terne au très vif">Couleurs <input type="range" data-k="sat" min="0" max="2" step="0.05"> <span></span></label>
+		<a href="#" id="light-reset" title="Remettre ce mode comme prévu">Par défaut</a>
+		<a href="#" id="light-undo" title="Revenir aux réglages que vous aviez avant « Par défaut »" hidden>Mes anciens réglages</a>
+	</div>
+	<div class="portopts adminonly" title="Options réservées aux administrateurs">
+		<b class="admintitle">Options administrateur :</b>
+		<label class="deskonly" title="Agrandit le jeu dans la page, sans zoomer tout le site avec le navigateur">Zoom
+			<select id="opt-zoom">
+				<option value="1">100 %</option>
+				<option value="1.25">125 %</option>
+				<option value="1.5">150 %</option>
+				<option value="1.75">175 %</option>
+				<option value="2">200 %</option>
+				<option value="fit" title="Toute la largeur de la fenêtre">Max.</option>
+			</select></label>
+		<label class="adminonly"><input type="checkbox" id="opt-infinite"> Énergie illimitée</label>
+		<label class="adminonly"><input type="checkbox" id="opt-air"> Oxygène illimité</label>
+		<label title="Jusqu'où porte la vue (le brouillard recule avec elle)">Distance de vue
+			<select id="opt-view">
+				<option value="96">Normale</option>
+				<option value="160">Loin</option>
+				<option value="256">Très loin</option>
+				<option value="384">Extrême</option>
+				<option value="512">Maximale</option>
+			</select></label>
+		<label class="adminonly" title="Double appui sur Espace pour voler ; Espace pour monter, Maj ou C pour descendre"><input type="checkbox" id="opt-fly"> Vol</label>
+		<label class="adminonly" title="En volant, le joueur peut monter au-dessus du plafond du monde (les kubes restent limités à 32 de haut)"><input type="checkbox" id="opt-ceiling"> Sans plafond</label>
+		<label class="adminonly" title="Vous voyez les autres joueurs, eux ne vous voient pas (ni vous, ni votre pseudo, ni vos gestes)"><input type="checkbox" id="opt-vanish"> Invisible</label>
+		<label class="adminonly" title="Le sol des îles devient transparent : on voit ce qu'il y a dedans (filons, grottes, kubes posés). En test anti-triche, les filons cachés aux joueurs restent cachés"><input type="checkbox" id="opt-xray"> Rayons X</label>
+		<label class="adminonly" title="Les contrôles de l'anti-triche s'appliquent à vous comme à un joueur : vitesse, vol, nage, murs, portée, cadence, temps réel. Pour les essayer avec le vol et la vitesse de marche ; les infractions sont notées dans l'admin. Vos téléportations d'admin sont alors refusées. La partie se recharge."><input type="checkbox" id="opt-actest"> Anti-triche sur moi</label>
+		<label class="adminonly">Vitesse de marche <input type="range" id="opt-speed" min="1" max="10" step="0.5" value="1"> <b id="opt-speed-val">×1</b></label>
+		<span class="give adminonly">Jetons : <input type="number" id="opt-tokens" min="1" max="100000" value="100"> <a href="#" id="opt-give">Se donner</a></span>
+		<span class="give adminonly" title="Ajoute des kubes à votre inventaire (au-delà de la taille du sac si besoin)">Kubes : <select id="opt-kube"></select> <input type="number" id="opt-kube-n" min="1" max="999" value="20"> <a href="#" id="opt-kube-give">Se donner</a></span>
+		<span class="give adminonly" title="Se téléporter à côté d'un joueur (en ligne d'abord)">Joueur : <select id="tp-player"><option value="">— choisir —</option></select> <a href="#" id="tp-player-go">Aller le voir</a></span>
+		<span class="give adminonly" title="Téléportation vers le centre d'une zone">Zone [<input type="number" id="tp-x" class="tp">][<input type="number" id="tp-y" class="tp">] <a href="#" id="tp-go">Se téléporter</a></span>
+	</div>
+</div>
+<script type="module" src="js/pages/jouer.js"></script>
+</body>
+</html>

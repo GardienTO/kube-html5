@@ -1,0 +1,29 @@
+# Service systemd du serveur de Kube (pages, API, temps réel, ménage quotidien : un seul processus).
+# À copier dans /etc/systemd/system/kube.service, adapter User et WorkingDirectory, puis :
+#   systemctl daemon-reload && systemctl enable --now kube
+# Journal : journalctl -u kube -f      Mise à jour du code : systemctl restart kube (arrêt propre, ~1 s de coupure)
+[Unit]
+Description=Kube (serveur Node : pages, API, temps réel)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=kube
+Group=kube
+WorkingDirectory=/srv/kube
+# configuration : /srv/kube/.env (lu par le serveur lui-même), ou des lignes Environment=KUBE_...=... ici
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node server/index.mjs
+Restart=always
+RestartSec=2
+TimeoutStopSec=15
+# un peu de cloisonnement : le serveur n'écrit que dans uploads/ et le cache du monde (KUBE_UPLOADS, KUBE_WORLD_CACHE)
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

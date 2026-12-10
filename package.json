@@ -1,0 +1,29 @@
+{
+	"name": "kube",
+	"private": true,
+	"description": "Kube : le jeu en HTML5 (src/, construit par Vite dans dist/) et son serveur Node (API, temps réel, pages)",
+	"license": "CC-BY-NC-SA-4.0",
+	"type": "module",
+	"main": "server/index.mjs",
+	"engines": {
+		"node": ">=20.19"
+	},
+	"scripts": {
+		"build": "vite build",
+		"watch": "vite build --watch",
+		"start": "node server/index.mjs",
+		"dev": "node --watch-path=server server/index.mjs",
+		"solo": "node tools/serve.mjs"
+	},
+	"dependencies": {
+		"bcryptjs": "^3.0.3",
+		"compression": "^1.8.2",
+		"cookie-parser": "^1.4.7",
+		"express": "^5.3.0",
+		"pg": "^8.23.1",
+		"ws": "^8.23.1"
+	},
+	"devDependencies": {
+		"vite": "^8.4.1"
+	}
+}

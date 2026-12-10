@@ -1,0 +1,95 @@
+/* Messagerie (messages.html, js/pages/messages.js) : d'après le mailer de Muxxu (.mailer, .menuhc, table.nicetable,
+   .readmessag, table.writemessage), images d'origine dans img/muxxu/basic. */
+.mailer { background: #fff; color: #424242; padding: 10px; border-radius: 5px; font-size: 10pt; box-sizing: border-box; max-width: 100%; }   /* feuille blanche, comme le forum */
+.mailer a { color: #2d89c5; }
+.mailer .menuhc { list-style: none; font-size: 10.5pt; font-weight: bold; width: 100%; max-width: 880px; height: 30px; margin: 0 0 10px; padding: 0;
+	background: transparent url("/img/muxxu/basic/bar.gif") no-repeat top left; }
+.mailer .menuhc li { float: left; padding: 0 15px 1px; margin-top: 2px; border-right: 1px solid #80b3d9; background: none; }
+.mailer .menuhc li.selected a { text-decoration: underline; }
+.mailer .menuhc a { display: block; padding: 3px; text-align: center; color: #0d5e93; text-decoration: none; }
+.mailer .menuhc a:hover { text-decoration: underline; }
+.mailer .menuhc .n { color: #d0281e; }
+
+/* boîte de réception */
+.mailer table.nicetable { width: 100%; margin: 0 0 4px; border-collapse: collapse; table-layout: fixed; }
+.mailer table.nicetable th { color: #686868; font-size: 9pt; font-variant: small-caps; text-align: left; letter-spacing: 3px; height: 27px; padding: 0 0 2px 10px;
+	font-weight: normal; box-sizing: border-box; }
+/* en-têtes d'origine (images de largeur fixe, page de 880 px) : la colonne du sujet s'étire, les bouts arrondis restent nets
+   (image étirée sur la largeur de la colonne) */
+.mailer table.nicetable th.messth1 { width: 150px; padding-left: 39px; background: url("/img/muxxu/basic/tables/th_ii.gif") no-repeat top left; }
+.mailer table.nicetable th.messth2 { background: url("/img/muxxu/basic/tables/th_dd.gif") no-repeat left top / 100% 27px; }
+.mailer table.nicetable th.messth3 { width: 31px; padding: 0 0 2px; text-align: center; letter-spacing: 0; background: url("/img/muxxu/basic/tables/th_aa.gif") no-repeat top left; }
+.mailer table.nicetable th.messth4 { width: 170px; background: url("/img/muxxu/basic/tables/th_qq.gif") no-repeat left top / 100% 27px; }
+.mailer table.nicetable tbody tr { background: transparent url("/img/muxxu/basic/forumtrline.gif") repeat-x left bottom; cursor: pointer; }
+.mailer table.nicetable tbody tr:hover { background-color: #f2f5f8; }
+.mailer table.nicetable td { padding: 5px; height: 20px; }
+.mailer table.nicetable tr.unread td { font-weight: bold; }
+.mailer table.nicetable td.from { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mailer table.nicetable td.from input { margin: 0 8px 0 6px; vertical-align: -2px; }
+.mailer table.nicetable td.from img.ic { width: 17px; height: 17px; margin-right: 4px; vertical-align: -4px; }
+.mailer table.nicetable td.subject { color: #2d89c5; padding-left: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mailer table.nicetable tr:hover td.subject { text-decoration: underline; }
+.mailer table.nicetable td.subject small { color: #8a8a8a; font-weight: normal; }
+.mailer table.nicetable td.cpt { text-align: center; color: #686868; font-size: 8pt; }
+.mailer table.nicetable td.date { font-size: 8pt; color: #686868; white-space: nowrap; padding-left: 10px; }
+.mailer table.nicetable tr.unread td.date::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 4px; background: #e8342a; vertical-align: 1px; }
+.mailer table.nicetable td.empty { text-align: center; color: #8a8a8a; cursor: default; padding: 20px; }
+.mailer ul.submenu { list-style: none; margin: 8px 0 0; padding: 0; overflow: hidden; }
+.mailer ul.submenu li { float: left; margin: 0 10px 0 0; background: none; padding: 0; }
+.mailer ul.submenu li.mright { float: right; margin: 0 0 0 10px; }
+.mailer ul.submenu li.txt { line-height: 28px; font-size: 9pt; }
+.mailer ul.submenu li.txt a + a { margin-left: 12px; }
+.mailer ul.submenu li.txt img { vertical-align: -3px; margin-right: 3px; }
+.mailer .pages { font-size: 10pt; line-height: 28px; }
+.mailer .pages a, .mailer .pages b { margin: 0 3px; }
+
+/* discussion */
+.mailer .readmessag { width: 100%; margin: 10px auto 5px; background-color: #ececec; border-collapse: collapse; }
+.mailer .readmessag th { background-color: #cadbeb; color: #686868; height: 25px; font-weight: normal; }
+.mailer .readmessag th p { margin: 0; padding: 0; }
+.mailer .readmessag th p.messname { text-align: left; font-size: 9pt; font-variant: small-caps; letter-spacing: 3px; float: left; padding-left: 5px; }
+.mailer .readmessag th p.godown { float: right; padding: 2px 5px 0 0; font-size: 8pt; }
+.mailer .readmessag th span { letter-spacing: 0; font-variant: normal; font-size: 10pt; color: #2d5f80; font-weight: bold; }
+.mailer .readmessag td { vertical-align: top; }
+.mailer .readmessag td.tdwithshad { background: transparent url("/img/muxxu/basic/messhadow.gif") no-repeat bottom left; padding: 10px 0 4px; }
+.mailer .readmessag .bgmailermessage { position: relative; background: #eff4f9 url("/img/muxxu/basic/messclair.gif") no-repeat top left; border: 1px solid #91c1e4; border-radius: 5px; }
+.mailer .readmessag tr.even .bgmailermessage { background-color: #dfeaf2; background-image: url("/img/muxxu/basic/messdark.gif"); }
+.mailer .readmessag tr.even .bgmailermessage .corneravatar40 { background-image: url("/img/muxxu/basic/corneravatar40b.png"); }
+.mailer .readmessag .usernameavatar { margin: 0; padding: 5px 0 0; width: 140px; position: absolute; min-height: 45px; }
+.mailer .readmessag .usernameavatar .avatar40 { margin-left: 5px; margin-top: 1px; }
+.mailer .readmessag .usernameavatar p { font-size: 8pt; }
+.mailer .readmessag .usernameavatar p.username { margin: 0 0 3px 53px; font-weight: bold; word-wrap: break-word; }
+.mailer .readmessag .usernameavatar p.username.admin a, .mailer .readmessag .usernameavatar p.username.admin { color: #a00c0c; }
+.mailer .readmessag .usernameavatar p.date { font-size: 7pt; margin: 0 4px 0 53px; color: #686868; }
+.mailer .readmessag .usernameavatar p.username { font-size: 9pt; padding-top: 3px; }
+.mailer .readmessag .usernameavatar p.username a { text-decoration: none; }
+.mailer .readmessag .usernameavatar p.username a:hover { text-decoration: underline; }
+.mailer .messagemail { margin-left: 139px; min-height: 76px; padding: 5px 7px 10px 10px; background: transparent url("/img/muxxu/basic/profilseparator.gif") repeat-y left top;
+	word-wrap: break-word; line-height: 1.35; }
+.mailer .messagemail img { vertical-align: -17%; }
+.mailer .messagemail strong { color: #798a00; }
+.mailer .messagemail.hidden { color: #8a8a8a; font-style: italic; }
+.mailer .msgtools { position: absolute; right: 7px; bottom: 3px; font-size: 7pt; }
+.mailer .msgtools a { color: #8a8a8a; text-decoration: none; }
+.mailer .msgtools a:hover { color: #a00c0c; }
+
+/* écrire */
+.mailer table.writemessage { margin-top: 10px; border-collapse: collapse; width: 100%; }
+.mailer table.writemessage th { width: 120px; text-align: right; padding: 6px 10px 0 0; vertical-align: top; color: #2d89c5; font-variant: small-caps; font-size: 10pt; letter-spacing: 1px; }
+.mailer table.writemessage td { padding: 3px 0; }
+.mailer table.writemessage .field { border: 1px solid #91c1e4; background: #fff; padding: 3px; border-radius: 0 0 5px 5px; font: inherit; }
+.mailer table.writemessage .destin { font-weight: bold; font-size: 11pt; width: 400px; }
+.mailer table.writemessage .subjectto { width: 400px; }
+.mailer table.writemessage .textmessage { width: 100%; max-width: 640px; height: 155px; box-sizing: border-box; }
+.mailer table.writemessage small.help { display: block; color: #8a8a8a; font-size: 8pt; margin-top: 2px; }
+.mailer table.writemessage .formatbar { margin-top: 2px; }
+.mailer .noreply { color: #8a8a8a; font-style: italic; text-align: center; margin: 10px 0; }
+
+/* joueurs bloqués */
+.mailer .blocks { max-width: 640px; }
+.mailer .blocks p { margin: 6px 0; }
+.mailer .blocks ul { list-style: none; margin: 8px 0; padding: 0; }
+.mailer .blocks li { padding: 5px 8px; border-bottom: 1px dotted #9cc3dc; background: none; float: none; }
+.mailer .blocks li a.unb { float: right; font-size: 8pt; }
+.mailer a.button { color: #fff; }
+.mailer .blocks .field { border: 1px solid #91c1e4; padding: 3px; width: 200px; }

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Kube - Garde-robe</title>
+<link rel="icon" href="favicon.ico">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="img/app/kube-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="css/muxxu.css">
+<link rel="stylesheet" href="css/kube.css">
+<link rel="stylesheet" href="css/port.css">
+</head>
+<body>
+<div id="page" style="display:none">
+	<h2 style="font-variant:small-caps;font-size:18pt;margin:4px 0 6px">Garde-robe</h2>
+	<p class="text">Choisissez l'apparence de votre personnage, telle que les autres joueurs la voient dans le Monde de Kube.
+		Les chapeaux, les motifs de t-shirt et le Teinturier s'achètent ici avec vos
+		<span class="token">jetons <img src="img/muxxu/token.png" alt="" style="vertical-align:-20%"></span> (vous en avez <b id="tokens">0</b>) ;
+		la couleur de peau est gratuite. Les objets de la <a href="boutique">Boutique</a> (sac, baskets, gants...) se voient aussi.</p>
+	<div class="wardrobe">
+		<div class="wpreview">
+			<div class="wview"><canvas id="view"></canvas><p class="whint">Faites-le tourner avec la souris (molette : zoom).<br>Flèches ↑ ↓ : monter vers la tête ou descendre ; ← → : tourner ; 0 : revenir.</p></div>
+			<a href="#" class="button" id="save">Enregistrer ma tenue</a>
+			<p class="wsaved" id="saved"></p>
+		</div>
+		<div class="wopts" id="opts"></div>
+	</div>
+</div>
+<script type="module" src="js/pages/garderobe.js"></script>
+</body>
+</html>

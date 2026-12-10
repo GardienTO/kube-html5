@@ -1,0 +1,160 @@
+// Photos prises dans le jeu (Appareil photo) : envoi, galerie, photos d'un joueur, « j'aime », commentaires.
+// Images en base (photo_files), servies à uploads/photos/<id>.jpg et <id>_t.jpg (miniature) : game/photos.mjs.
+import { fail } from '../core/context.mjs';
+import { jdec, int, isObj, ts } from '../core/values.mjs';
+import { me as meOf, needMe, needMember, lockMe, throttle } from '../game/players.mjs';
+import { rewardCodes } from '../game/jeux.mjs';
+import { notifyLike, unnotifyLike, notifyComment, unnotifyComment, notifSeenPhoto } from '../game/notifs.mjs';
+import { jpegData, jpegSize } from '../game/photos.mjs';
+
+// taille la plus grande selon le niveau de l'Appareil photo (src/js/save.js PHOTO_SIZES) ; les admins : 2048 x 2048
+// réseau d'une adresse : IPv4 entière ; IPv6, les 4 premiers groupes (/64 : la box d'une maison, dont la fin change souvent)
+export function ipKey(ip) {
+	ip = String(ip || '').replace(/^::ffff:/i, '');
+	if (!ip) return null;
+	return ip.includes(':') ? ip.toLowerCase().split(':').slice(0, 4).join(':') : ip;
+}
+const CAMERA_SIZES = { 1: [400, 300], 2: [800, 600], 3: [1024, 768] };
+// « J'aime » : sans ceux de l'auteur sur sa propre photo (refusés depuis le 2026-12-04 ; les anciens restent en base)
+const COUNTS = `(SELECT COUNT(*) FROM photo_likes l WHERE l.photo_id = ph.id AND l.player_id <> ph.player_id) AS likes,
+	(SELECT COUNT(*) FROM photo_comments c WHERE c.photo_id = ph.id AND c.hidden = 0) AS comments`;
+const thumbOf = id => `uploads/photos/${id}_t.jpg`;
+
+export async function photoAdd(ctx) {
+	const me = await lockMe(ctx, await needMember(ctx, 'enregistrer vos photos.'));
+	// 300 photos sur 24 h au plus, supprimées comprises (leurs fichiers restent)
+	const items = jdec(me.items, {});
+	let size = CAMERA_SIZES[int(isObj(items) ? items.camera ?? 0 : 0)] ?? null;
+	if (!size && !me.is_admin) fail('Il vous faut un Appareil photo (Boutique).');
+	size ??= [2048, 2048];
+	if (!me.is_admin && await ctx.db.val("SELECT COUNT(*) FROM photos WHERE player_id = ? AND created_at > CURRENT_TIMESTAMP - INTERVAL '1' DAY", [me.id]) >= 300)
+		fail('Limite atteinte : 300 photos par 24 h, même supprimées. Réessayez plus tard.', 429);
+	const img = jpegData(ctx.in.img), thumb = jpegData(ctx.in.thumb);
+	if (!img || !thumb || img.length > 3_000_000 || thumb.length > 100_000) fail('Image invalide.');
+	const dim = jpegSize(img);
+	if (!dim || dim.w > size[0] || dim.h > size[1] || !jpegSize(thumb)) fail('Image invalide.');
+	// la zone où est vraiment le joueur ; photo privée (touche P) : les coordonnées restent connues du serveur (modération) mais ne
+	// sont montrées à personne d'autre
+	const zx = me.px !== null ? Math.floor(me.px / 32) : ctx.int('zx'), zy = me.py !== null ? Math.floor(me.py / 32) : ctx.int('zy');
+	// la photo et ses images ensemble : jamais de photo sans image dans la galerie
+	const id = await ctx.transaction(async () => {
+		const id = await ctx.db.insertId('INSERT INTO photos (player_id, w, h, zx, zy, title, private) VALUES (?, ?, ?, ?, ?, ?, ?)',
+			[me.id, dim.w, dim.h, zx, zy, ctx.text('title', 40) || 'Sans nom', ctx.int('private') ? 1 : 0]);
+		await ctx.db.q('INSERT INTO photo_files (photo_id, img, thumb) VALUES (?, ?, ?)', [id, img, thumb]);
+		return id;
+	});
+	return { ok: true, id };
+}
+
+// page « Photos » : toutes les photos visibles, triées (récentes, anciennes, plus aimées, plus commentées). Ouverte aux visiteurs
+// sans compte, comme la page d'une photo (photoGet) : regarder ne demande pas d'être connecté.
+const SORTS = { recent: 'ph.id DESC', old: 'ph.id ASC', likes: 'likes DESC, ph.id DESC', comments: 'comments DESC, ph.id DESC' };
+export async function photoGallery(ctx) {
+	const sort = SORTS[ctx.str('sort', 10)] ?? SORTS.recent;
+	const per = 40, page = Math.max(0, Math.min(1000, ctx.int('page')));
+	const where = 'ph.hidden = 0 AND p.banned = 0';
+	const total = await ctx.db.val(`SELECT COUNT(*) FROM photos ph JOIN players p ON p.id = ph.player_id WHERE ${where}`);
+	const rows = await ctx.db.all(`SELECT ph.id, ph.title, ph.zx, ph.zy, ph.private, ph.created_at, p.pseudo, ${COUNTS}
+		FROM photos ph JOIN players p ON p.id = ph.player_id WHERE ${where} ORDER BY ${sort} LIMIT ? OFFSET ?`, [per, page * per]);
+	// photos privées : sans leurs coordonnées, comme partout ailleurs
+	return {
+		total, per,
+		photos: rows.map(r => ({
+			id: r.id, title: r.title, author: r.pseudo, zx: r.private ? null : r.zx, zy: r.private ? null : r.zy, date: ts(r.created_at),
+			thumb: thumbOf(r.id), likes: r.likes, comments: r.comments,
+		})),
+	};
+}
+
+export async function photoList(ctx) {
+	const me = await needMe(ctx);
+	const pid = ctx.int('player') || me.id;
+	const rows = await ctx.db.all(`SELECT ph.id, ph.title, ph.zx, ph.zy, ph.private, ph.created_at, ${COUNTS}
+		FROM photos ph WHERE ph.player_id = ? AND ph.hidden = 0 ORDER BY ph.id DESC LIMIT 200`, [pid]);
+	const seeAll = pid === me.id || !!me.is_admin;
+	return {
+		photos: rows.map(r => ({
+			id: r.id, title: r.title, private: !!r.private, zx: r.private && !seeAll ? null : r.zx, zy: r.private && !seeAll ? null : r.zy,
+			date: ts(r.created_at), thumb: thumbOf(r.id), likes: r.likes, comments: r.comments,
+		})),
+	};
+}
+
+// ------------------------------------------------------------------ une photo : lecture, « j'aime », commentaires, titre, suppression
+const PHOTO = 'SELECT ph.*, p.pseudo FROM photos ph JOIN players p ON p.id = ph.player_id WHERE ph.id = ?';
+async function photoOpen(ctx) {
+	const me = await needMe(ctx);
+	const ph = await ctx.db.one(PHOTO + ' AND ph.hidden = 0', [ctx.int('id')]);
+	if (!ph) fail('Cette photo n\'existe pas (ou plus).', 404);
+	return { me, ph, mine: ph.player_id === me.id };
+}
+async function photoOut(ctx, me, id) {
+	const [ph, likes, comments] = await Promise.all([
+		ctx.db.one(PHOTO, [id]),
+		ctx.db.all('SELECT p.pseudo FROM photo_likes l JOIN players p ON p.id = l.player_id JOIN photos x ON x.id = l.photo_id WHERE l.photo_id = ? AND l.player_id <> x.player_id', [id]),
+		ctx.db.all('SELECT c.id, c.text, c.created_at, p.pseudo FROM photo_comments c JOIN players p ON p.id = c.player_id WHERE c.photo_id = ? AND c.hidden = 0 ORDER BY c.id', [id]),
+	]);
+	const hidePos = ph.private && ph.player_id !== me.id && !me.is_admin;
+	return {
+		photo: {
+			id: ph.id, title: ph.title, private: !!ph.private, zx: hidePos ? null : ph.zx, zy: hidePos ? null : ph.zy, w: ph.w, h: ph.h,
+			img: `uploads/photos/${ph.id}.jpg`, author: ph.pseudo, authorId: ph.player_id, date: ts(ph.created_at), likes: likes.map(l => l.pseudo),
+			comments: comments.map(c => ({ id: c.id, author: c.pseudo, date: ts(c.created_at), text: c.text })),
+		},
+	};
+}
+
+// lecture d'une photo : aussi pour un visiteur sans compte (lien partagé), qui la voit comme n'importe quel autre joueur
+const VISITOR = { id: 0, is_admin: 0 };
+export async function photoGet(ctx) {
+	const me = await meOf(ctx);
+	const ph = await ctx.db.one(PHOTO + ' AND ph.hidden = 0', [ctx.int('id')]);
+	if (!ph) fail('Cette photo n\'existe pas (ou plus).', 404);
+	if (me) await notifSeenPhoto(ctx, me, ph.id);   // photo ouverte : ses notifications sont lues
+	return photoOut(ctx, me || VISITOR, ph.id);
+}
+export async function photoLike(ctx) {
+	const { me, ph, mine } = await photoOpen(ctx);
+	if (mine) fail('Vous ne pouvez pas aimer votre propre photo.');
+	// aimer / ne plus aimer, en une requête (deux clics en même temps ne font pas d'erreur)
+	const r = await ctx.db.q('DELETE FROM photo_likes WHERE photo_id = ? AND player_id = ?', [ph.id, me.id]);
+	if (r.rowCount) await unnotifyLike(ctx, ph, me.id);
+	else {
+		// même réseau que l'auteur (un autre compte de la même maison) : ne compte pas pour le classement
+		const ip = ipKey(ctx.ip), author = ipKey(await ctx.db.val('SELECT last_ip FROM players WHERE id = ?', [ph.player_id]));
+		await ctx.db.q('INSERT INTO photo_likes (photo_id, player_id, ip, counted) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING',
+			[ph.id, me.id, ip, ph.player_id !== me.id && !(ip && ip === author) ? 1 : 0]);
+		if (!me.is_guest) await notifyLike(ctx, ph, me.id);
+	}
+	return photoOut(ctx, me, ph.id);
+}
+export async function photoComment(ctx) {
+	const { me, ph } = await photoOpen(ctx);
+	await needMember(ctx, 'commenter les photos.');
+	const text = rewardCodes(ctx.text('text', 1000), me);   // récompenses montrées : seulement celles qu'il a
+	if (text === '') fail('Commentaire vide.');
+	await throttle(ctx, me, 'photo_comments');
+	const cid = await ctx.db.insertId('INSERT INTO photo_comments (photo_id, player_id, text) VALUES (?, ?, ?)', [ph.id, me.id, text]);
+	await notifyComment(ctx, ph, me.id, cid);
+	return photoOut(ctx, me, ph.id);
+}
+export async function photoUncomment(ctx) {
+	const { me, ph } = await photoOpen(ctx);
+	const c = await ctx.db.one('SELECT id, player_id FROM photo_comments WHERE id = ? AND photo_id = ?', [ctx.int('comment'), ph.id]);
+	if (!c || (c.player_id !== me.id && !me.is_admin)) fail('Impossible.');
+	await ctx.db.q('UPDATE photo_comments SET hidden = 1 WHERE id = ?', [c.id]);
+	await unnotifyComment(ctx, c.id);
+	return photoOut(ctx, me, ph.id);
+}
+export async function photoRename(ctx) {
+	const { me, ph, mine } = await photoOpen(ctx);
+	if (!mine) fail('Impossible.');
+	await ctx.db.q('UPDATE photos SET title = ? WHERE id = ?', [ctx.text('title', 40) || 'Sans nom', ph.id]);
+	return photoOut(ctx, me, ph.id);
+}
+export async function photoDelete(ctx) {
+	const { me, ph, mine } = await photoOpen(ctx);
+	if (!mine && !me.is_admin) fail('Impossible.');
+	await ctx.db.q('UPDATE photos SET hidden = 1 WHERE id = ?', [ph.id]);   // l'image n'est plus accessible par son adresse
+	return { ok: true };
+}

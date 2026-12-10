@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Kube - Carte</title>
+<link rel="icon" href="favicon.ico">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="img/app/kube-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="css/muxxu.css">
+<link rel="stylesheet" href="css/kube.css">
+<link rel="stylesheet" href="css/port.css">
+</head>
+<body>
+<div id="page" style="display:none">
+	<p id="tuto" style="display:block">Votre carte personnelle : seules les zones autour de vous et celles révélées en touchant des <b>Dolmens</b> sont visibles.
+		Faites glisser la carte pour vous déplacer.</p>
+	<div id="swf_map">
+		<canvas id="worldmap" width="766" height="510"></canvas>
+		<div id="maptools">
+			<img src="img/game/zoom_minus.png" alt="Zoom -" id="zminus" title="Dézoomer">
+			<img src="img/game/zoom_plus.png" alt="Zoom +" id="zplus" title="Zoomer">
+		</div>
+		<div id="mapinfo"></div>
+		<div id="mapopts">
+			<label title="Déplacement en douceur quand on clique sur un bouton sous la carte"><input type="checkbox" id="mapanim" checked> Animation</label>
+			<label title="Noms des zones et étiquettes quand la carte est très dézoomée"><input type="checkbox" id="mapnames" checked> Noms</label>
+			<label id="maprent" title="Afficher le contour des zones louées (en rose : les vôtres ; en orange : celles où vous pouvez dormir)"><input type="checkbox" id="showrent" checked> Zones louées</label>
+		</div>
+	</div>
+	<div id="mapzones" hidden></div>
+</div>
+<script type="module" src="js/pages/carte.js"></script>
+</body>
+</html>

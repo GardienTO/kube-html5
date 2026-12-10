@@ -1,0 +1,226 @@
+// Habillage commun : barre Muxxu, bannière Kube, menu et pied de page.
+// Structure HTML relevée sur les pages d'origine archivées (web.archive.org, kube.muxxu.com 2010-2012).
+import { loadWallet, saveWallet, loadState, defaultState, rentalsMap, pushState, flushDirty, GAMES, REWARDS } from './save.js';
+import { net, api, prefetch } from './net.js';
+import { esc } from './text.js';
+import { notifChrome } from './notifs.js';
+export { net, api, prefetch };
+
+// ------------------------------------------------------------------ connexion au serveur, avant toute page
+// siteReady : compte et sauvegarde à jour. Chaque page lance d'abord ses propres requêtes (prefetch), puis
+// attend siteReady avant de lire le compte : les deux allers-retours au serveur se font en même temps.
+export async function refreshAccount() {
+	return applyAccount(await api('me'));
+}
+// compte reçu du serveur (réponse de « me », ou de « play » qui le renvoie aussi) : porte-monnaie et sauvegarde locale
+export function applyAccount(r) {
+	net.online = true;
+	net.logged = !!r.logged;
+	net.me = r.logged ? r.player : null;
+	net.guestBack = r.logged ? null : r.guestBack || null;   // pseudo de la partie de visiteur que ce navigateur peut reprendre
+	net.etwin = !!r.etwin;   // connexion avec Eternaltwin (les comptes se créent seulement par elle)
+	net.etwinChoice = r.logged ? null : r.etwinChoice || null;   // retour d'Eternaltwin sans joueur Kube : nouveau, ou ancien compte ?
+	net.announce = r.announce || null;   // annonce générale de l'admin
+	if (r.nf) net.nf = r.nf;   // notifications (enveloppe)
+	if (!r.logged) { saveWallet({ tokens: 0, pseudo: '', registered: false, history: [] }); return r; }
+	saveWallet({ tokens: r.player.tokens, pseudo: r.player.pseudo, registered: true, bonusDay: r.player.bonusDay, bonus5Next: r.player.bonus5Next || 0,
+		history: r.history, admin: r.player.admin, guest: r.player.guest, id: r.player.id, avatar: r.player.avatar });
+	// sauvegarde du serveur (ou partie neuve pour un nouveau compte) ; objets et locations viennent du serveur
+	const st = r.state || defaultState();
+	st.items = r.items || st.items;
+	st.rentals = rentalsMap(r.rentals);
+	st.dtcFrom = r.dtcFrom ?? null;   // le serveur fait foi (Dématérialisateur pas encore suivi d'un nouveau départ)
+	try { localStorage.setItem('kube.player', JSON.stringify(st)); } catch (e) { }
+	return r;
+}
+export const siteReady = (async () => {
+	try { if (loadWallet().id) await flushDirty(); await refreshAccount(); } catch (e) { net.online = !e.offline; }
+})();
+// la dernière sauvegarde part au serveur quand on quitte la page
+addEventListener('pagehide', () => { if (net.logged) pushState({ keepalive: true }); });
+
+export async function logout() {
+	try { await pushState(); await api('logout'); } catch (e) { }
+	saveWallet({ tokens: 0, pseudo: '', registered: false, history: [] });
+	location.href = './';
+}
+
+const LOGGED_MENU = [
+	['play', 'Jouer', 'img/icons/play.gif'],
+	['carte', 'Carte', 'img/icons/map.gif'],
+	['boutique', 'Boutique', 'img/icons/shop.gif'],
+	['mapage', 'Ma page', 'img/icons/home.gif'],
+	['aide', 'Aide', 'img/icons/help.gif'],
+	['forums', 'Forum', 'img/icons/forum.gif'],
+];
+const GUEST_MENU = [
+	['./', 'Bienvenue', 'img/icons/home.gif'],
+	['aide', 'Aide', 'img/icons/help.gif'],
+	['forums', 'Forum', 'img/icons/forum.gif'],
+];
+
+
+export function isRegistered() { return !!loadWallet().registered; }
+
+// enveloppe le contenu de <div id="page"> dans la mise en page Muxxu/Kube
+export function siteChrome({ active } = {}) {
+	const here = active || location.pathname.split('/').pop() || './';
+	const w = loadWallet();
+	const menu = w.registered ? LOGGED_MENU : GUEST_MENU;
+	const page = document.getElementById('page');
+	const top = document.createElement('div');
+	top.className = 'mxtophead';
+	top.innerHTML = `
+	<div class="mxtopmenu"><div class="mxtopmenucontent">
+		<a href="./" class="mxminilogo" title="Muxxu"><img src="img/pixel.gif" alt="Muxxu"></a>
+		<ul class="mxdirectnav">${w.registered ? `<li class="museumlink${location.search.includes('origine') ? ' on' : ''}"><a href="play?origine" title="Le Monde d'origine : le monde officiel de Kube, archivé, à visiter">Musée</a></li>
+			<li class="photoslink${location.pathname.endsWith('/photos') ? ' on' : ''}"><a href="photos" title="Les photos de tous les joueurs : récentes, les plus aimées, les plus commentées">Photos</a></li>
+			<li class="photoslink${location.pathname.endsWith('/classement') ? ' on' : ''}"><a href="classement" title="Les meilleurs bâtisseurs, explorateurs, collectionneurs... et votre place">Classement</a></li>`
+			// visiteur sans compte, en ligne : les photos se regardent sans se connecter
+			: net.online ? `<li class="photoslink${location.pathname.endsWith('/photos') ? ' on' : ''}"><a href="photos" title="Les photos de tous les joueurs">Photos</a></li>` : ''}</ul>
+		<ul class="mxlogged">${w.registered ? `
+			<li class="token"><a href="jetons" title="Vos jetons Muxxu">${w.tokens} <img src="img/pixel.gif" class="token" alt=""></a></li>
+			<li class="prevuser"><a href="mapage"><img src="${net.online && w.avatar ? esc(w.avatar) : 'img/muxxu/basic/avatar.gif'}" class="avatar" alt=""> ${esc(w.pseudo)}</a></li>
+			${net.online && w.admin ? `<li class="adminlink"><a href="admin">Admin</a></li>` : ''}
+			${net.online && w.guest ? `<li class="mxconnect signup"><a href="./#inscription" title="Gratuit : votre partie est conservée">Créer mon compte</a></li>` : ''}
+			${net.online ? `<li class="logout"><a href="#" id="mxlogout">Déconnexion</a></li>` : ''}`
+			: `<li class="mxconnect"><a href="./#${net.online ? 'connexion' : 'inscription'}">Se connecter</a></li>`}
+		</ul>
+	</div></div>
+	<div class="mxhead">
+		<a href="./" class="logo"><img src="img/pixel.gif" alt=""></a>
+		<div class="mxmainmenu"><ul>${menu.map(([href, label, icon]) =>
+			`<li><a href="${href}"${href === here ? ' class="active"' : ''}${href.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}><img src="${icon}" alt=""> ${label}</a></li>`).join('')}
+		</ul></div>
+		<div class="mxtopmaincontent"><div class="mxbottommaincontent"><div class="mxbordermaincontent">
+			<div class="mxcontent" id="mxcontent"></div>
+		</div></div></div>
+	</div>
+	<div class="mxbottom">
+		<a href="nouveautes">Nouveautés</a> · <a href="https://github.com/motion-twin/WebGamesArchives" target="_blank" rel="noopener">Sources</a>
+		· &copy; 2010 <a href="https://motion-twin.com" target="_blank" rel="noopener"><img src="img/muxxu/basic/logo_mt.gif" alt="Motion Twin"></a>
+		<div class="portnote">Portage HTML5 non officiel et non commercial de Kube.${net.online ? '' : ' Votre partie est enregistrée dans ce navigateur.'}</div>
+	</div>`;
+	document.body.prepend(top);
+	const lo = top.querySelector('#mxlogout');
+	if (lo) lo.onclick = e => {
+		e.preventDefault();
+		if (!w.guest) { logout(); return; }
+		// visiteur : sa partie n'est liée qu'à ce navigateur, elle est perdue s'il se déconnecte sans créer de compte
+		sitePopup(`<p><b>Vous jouez en visiteur.</b></p><p>Vous pourrez reprendre cette partie dans ce navigateur avec « Reprendre ma partie »,
+			mais pas depuis un autre appareil, ni si les cookies sont effacés. Créez plutôt un compte : c'est gratuit et la partie est conservée.</p>`,
+			[['Créer mon compte', () => { location.href = './#inscription'; }], ['Me déconnecter', () => logout()], ['Annuler', null]]);
+	};
+	top.querySelector('#mxcontent').appendChild(page);
+	page.style.display = '';
+	showAnnounce(top.querySelector('#mxcontent'));
+	siteReady.then(() => notifChrome(top));
+}
+
+// annonce générale de l'admin, en haut de chaque page, jusqu'à ce que le joueur la ferme (une nouvelle annonce revient)
+async function showAnnounce(box) {
+	await siteReady;
+	const a = net.announce;
+	if (!a || localStorage.getItem('kube.announceSeen') === String(a.at)) return;
+	const el = document.createElement('div');
+	el.className = 'siteAnnounce';
+	el.innerHTML = `<span>📢 ${esc(a.text)}</span><a href="#" title="Fermer">×</a>`;
+	el.querySelector('a').onclick = e => {
+		e.preventDefault();
+		try { localStorage.setItem('kube.announceSeen', String(a.at)); } catch (err) { }
+		el.remove();
+	};
+	box.prepend(el);
+}
+
+export async function loadAtlas() {
+	const [img, meta] = await Promise.all([
+		new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = 'tex/atlas.png'; }),
+		fetch('tex/atlas.json').then(r => r.json()),
+	]);
+	return { img, meta };
+}
+
+export function fileProtocolWarning(el) {
+	if (location.protocol !== 'file:') return false;
+	el.innerHTML = `<p class="warn">Kube doit être servi par un petit serveur web local : lancez <b>lancer-serveur.bat</b>
+	(ou <code>python -m http.server 8080</code> dans ce dossier), puis ouvrez <a href="http://localhost:8080/">http://localhost:8080/</a>.</p>`;
+	return true;
+}
+
+// boutons Gras / Italique au-dessus d'une zone de texte (codes **...** et //...//) ; games : bouton des petits jeux (dés...)
+// rewards : bouton « Mes récompenses » (connecté seulement) : insère {r=clé} d'une récompense débloquée
+export function formatTools(id, games = false, rewards = true) {
+	return `<div class="formatbar"><a href="#" data-wrap="**" data-for="${id}" title="Gras : **texte**"><b>G</b></a><a href="#" data-wrap="//" data-for="${id}" title="Italique : //texte//"><i>I</i></a>${games
+		? `<a href="#" class="gamesbtn" title="Jeux : dés, pile ou face, cartes..."><img src="img/forum/dices_alone.gif" alt="Jeux"></a><span class="gamesbar">${GAMES
+			.map(([c, im, l]) => `<img src="img/forum/${im}.png" title="${l} : ${c}" data-c="${c}" data-for="${id}" alt="">`).join('')}</span>` : ''}${rewards && net.logged
+		? `<a href="#" class="rewbtn" data-for="${id}" title="Mes récompenses : en montrer une dans le message"><img src="img/icons/play.gif" alt="Récompenses"></a><span class="rewbar"></span>` : ''}</div>`;
+}
+// récompenses débloquées du joueur connecté (une seule demande par page)
+let myRewards = null;
+const insertAt = (t, c) => {
+	const p = t.selectionStart ?? t.value.length;
+	t.value = t.value.slice(0, p) + c + t.value.slice(t.selectionEnd ?? p);
+	t.focus();
+	t.setSelectionRange(p + c.length, p + c.length);
+};
+export function bindFormatTools(root) {
+	root.querySelectorAll('.formatbar .rewbtn').forEach(a => a.onclick = e => {
+		e.preventDefault();
+		const bar = a.nextElementSibling;
+		if (bar.classList.toggle('on') && !bar.dataset.done) {
+			bar.textContent = '...';
+			(myRewards ||= api('rewards').then(r => new Set(r.paid))).then(paid => {
+				const mine = REWARDS.filter(r => paid.has(r.k));
+				bar.dataset.done = 1;
+				bar.innerHTML = mine.length ? mine.map(r => `<img src="${r.icon}" title="${esc(r.label)}" data-k="${r.k}" alt="">`).join('') : '<small>Aucune récompense débloquée.</small>';
+				bar.querySelectorAll('img').forEach(im => im.onclick = () => insertAt(document.getElementById(a.dataset.for), `{r=${im.dataset.k}}`));
+			}, () => { myRewards = null; bar.textContent = 'Impossible de lire vos récompenses.'; });
+		}
+	});
+	root.querySelectorAll('.formatbar .gamesbtn').forEach(a => a.onclick = e => { e.preventDefault(); a.nextElementSibling.classList.toggle('on'); });
+	root.querySelectorAll('.formatbar .gamesbar img').forEach(im => im.onclick = () => {
+		const t = document.getElementById(im.dataset.for), p = t.selectionStart ?? t.value.length;
+		t.value = t.value.slice(0, p) + im.dataset.c + t.value.slice(t.selectionEnd ?? p);
+		t.focus();
+		t.setSelectionRange(p + im.dataset.c.length, p + im.dataset.c.length);
+	});
+	root.querySelectorAll('.formatbar a[data-wrap]').forEach(a => a.onclick = e => {
+		e.preventDefault();
+		const t = document.getElementById(a.dataset.for), w = a.dataset.wrap;
+		const s = t.selectionStart ?? t.value.length, en = t.selectionEnd ?? s;
+		const sel = t.value.slice(s, en) || 'texte';
+		t.value = t.value.slice(0, s) + w + sel + w + t.value.slice(en);
+		t.focus();
+		t.setSelectionRange(s + w.length, s + w.length + sel.length);
+	});
+}
+
+// popup du site (.sitePopup)
+export function sitePopup(html, buttons = [['Continuer', null]]) {
+	const ov = document.createElement('div');
+	ov.className = 'popupOverlay';
+	ov.innerHTML = `<div class="sitePopup"><div class="popupbottom"><div class="popupbg">${html}
+		<p>${buttons.map((b, i) => `<a href="#" class="button" data-i="${i}">${b[0]}</a>`).join(' ')}</p></div></div></div>`;
+	(document.fullscreenElement || document.body).appendChild(ov);   // en plein écran, seul l'élément du jeu est affiché
+	ov.querySelectorAll('a.button').forEach(a => a.onclick = e => {
+		e.preventDefault();
+		const cb = buttons[+a.dataset.i][1];
+		if (cb && cb(ov) === false) return;
+		ov.remove();
+	});
+	return ov;
+}
+
+// lien vers la page d'un joueur (forum, photos...) : la sienne, ou la fiche publique d'un autre (joueur?u=pseudo)
+export function userPage(name) {
+	if (!name || name === 'Modération') return '#';
+	return name.toLowerCase() === (loadWallet().pseudo || '').toLowerCase() ? 'mapage' : 'joueur?u=' + encodeURIComponent(name);
+}
+
+export function requireRegistered() {
+	if (!isRegistered()) { location.replace('./'); return false; }
+	return true;
+}
+
+export { loadWallet, saveWallet, loadState };

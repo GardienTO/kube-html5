@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Kube - Ma page</title>
+<link rel="icon" href="favicon.ico">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="img/app/kube-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="css/muxxu.css">
+<link rel="stylesheet" href="css/kube.css">
+<link rel="stylesheet" href="css/port.css">
+</head>
+<body>
+<div id="page" style="display:none">
+	<div class="box4top"><div class="box4bg"><div class="box4bottom">
+		<table class="plsheet"><tr>
+			<td class="avatar"><div class="avatar110"><div class="corneravatar110"></div><img src="img/muxxu/basic/avatar.gif" alt="" id="avatarimg"></div>
+				<p class="avatarlinks"><a href="#" id="avatarset">Changer d'avatar</a><span id="avatarrm"> · <a href="#">Retirer</a></span></p>
+				<input type="file" id="avatarfile" accept="image/*" style="display:none"></td>
+			<td class="info1">
+				<h1 class="player" id="pseudo"></h1>
+				<p style="font-size:9pt">Joueur depuis le <span id="since"></span></p>
+				<table class="stats" id="stats"></table>
+			</td>
+			<td class="info2">
+				<h2>Récompenses</h2>
+				<div class="rewards" id="rewards"></div>
+				<div id="chatcolors" style="display:none">
+					<h2>Couleur du pseudo</h2>
+					<div class="chatcols" id="chatcols"></div>
+				</div>
+				<h2>Équipement</h2>
+				<div class="rewards" id="equip"></div>
+			</td>
+			<td class="info3">
+				<h2>Position</h2>
+				<p style="font-size:10pt;margin:4px 0" id="pos"></p>
+				<a href="play" class="button">Jouer</a>
+				<a href="garderobe" class="button" id="wardrobelink">Ma Garde-robe</a>
+				<div id="myzones" style="display:none"><h2>Mes zones</h2><ul class="myzones"></ul></div>
+			</td>
+		</tr></table>
+	</div></div></div>
+
+	<div class="tseparator" style="height:5px;margin:15px 0"></div>
+	<h2 style="font-variant:small-caps;font-size:15pt" id="photostitle">Mes photos <small id="nphotos"></small></h2>
+	<ul class="gallery" id="photos"></ul>
+	<div class="clear"></div>
+
+	<div class="tseparator" style="height:5px;margin:15px 0"></div>
+	<h2 style="font-variant:small-caps;font-size:15pt">Collection de kubes <small id="count"></small></h2>
+	<div class="kubelist" id="kubes"></div>
+	<p class="kubenote" id="kubenote"></p>
+	<p style="margin-top:20px;font-size:9pt"><a href="#" id="reset" style="color:#a00c0c">Effacer mon compte et mon monde…</a></p>
+</div>
+<script type="module" src="js/pages/mapage.js"></script>
+</body>
+</html>

@@ -1,0 +1,44 @@
+# Monde d'origine (« musée ») : fabriquer les données
+
+Le musée montre le monde de Kube tel qu'il était à la fermeture du jeu. Ses données ne sont **pas** dans ce dépôt (1,6 Go,
+plus de 300 000 fichiers) : on les fabrique à partir de l'archive publique d'**Eternaltwin**. Sans elles, le site marche,
+le musée est seulement indisponible.
+
+## Source et licence
+
+- Archive : <https://gitlab.com/eternaltwin/kube/world-archive> — un `pg_dump` PostgreSQL (format custom, environ 1,8 Go),
+  monde français (universe 0). Le fichier utilisé ici s'appelle `kube_db-2022-04-02.pgdump`.
+- Format des données documenté par <https://gitlab.com/eternaltwin/kube/tools> (`kube-core/src/region`).
+- Licence de l'archive : **CC BY-NC-SA 4.0** (pas d'usage commercial, citer Eternaltwin, même licence pour les données dérivées).
+  Elle contient les noms de zones, leurs descriptions et les pseudos des joueurs de l'époque.
+
+## Étapes
+
+Il faut Docker et Python 3.
+
+1. Télécharger le dump depuis le dépôt Eternaltwin, dans un dossier à part (par exemple `C:\kube-archive\`).
+2. Le restaurer dans une base PostgreSQL 17 (la base est créée à la main : la locale `fr_FR` du dump n'existe pas dans le conteneur) :
+
+   ```sh
+   docker run -d --name kube-archive-pg -e POSTGRES_HOST_AUTH_METHOD=trust -v "C:/kube-archive:/dump" postgres:17
+   docker exec kube-archive-pg createdb -U postgres kube_db
+   docker exec kube-archive-pg pg_restore -U postgres -d kube_db --no-owner --no-acl /dump/kube_db-2022-04-02.pgdump
+   ```
+
+3. Vérifier qu'une grande zone se décode bien : `python verifier.py` (kubes les plus fréquents, niveau de l'eau, hauteurs).
+4. Exporter : `python export.py out` (quelques minutes) ; puis `python noms.py out` pour contrôler les noms de zones.
+5. Mettre le résultat à la place attendue par le site : le contenu de `out/` va dans `archive/` à la racine du site
+   (`archive/zones.json` et `archive/w/…/*.bin`). Avec l'environnement Docker de test (`tools/docker`), on peut aussi
+   indiquer le dossier dans `tools/docker/.env` : `KUBE_ARCHIVE=chemin/vers/out`.
+
+Le conteneur peut ensuite être supprimé (`docker rm -f kube-archive-pg`).
+
+## Ce que contient l'export
+
+- `w/<cx div 16>/<cx>_<cy>.bin` : une grande zone de 256 × 256 × 32 kubes, telle qu'enregistrée dans la base
+  (un octet `0x11`, puis le RLE d'Eternaltwin compressé en deflate brut). Les numéros de kubes 1 à 77 sont ceux du jeu ;
+  78 (« Inconnu ») devient 0. Rangement des kubes : x + y × 256 + z × 65 536.
+- `zones.json` : les zones nommées, `[x, y, nom, propriétaire, description (texte), année de fin de location]`.
+
+Le jeu les lit directement (fichiers statiques, sans passer par l'API) dans `src/js/zones.js` : il télécharge `archive/w/…/*.bin` quand le joueur
+visite le musée (`play?origine`) et les décode lui-même ; la page du musée (`src/js/pages/musee.js`) lit `archive/zones.json`.

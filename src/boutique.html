@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Kube - Boutique</title>
+<link rel="icon" href="favicon.ico">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="img/app/kube-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="css/muxxu.css">
+<link rel="stylesheet" href="css/kube.css">
+<link rel="stylesheet" href="css/port.css">
+</head>
+<body>
+<div id="page" style="display:none">
+	<h1><img src="img/loc/fr/h1_shop.gif" alt="Boutique"></h1>
+	<p class="text">La Boutique vous permet d'obtenir des objets qui ne sont pas indispensables mais peuvent parfois être très utiles. Ils s'achètent avec des
+		<span class="token">jetons Muxxu <img src="img/muxxu/token.png" alt="" style="vertical-align:-20%"></span>.
+		Vous en avez actuellement <b id="tokens">0</b>. <a href="jetons">Obtenir des jetons</a></p>
+	<ul class="shop" id="shop"></ul>
+	<div class="clear"></div>
+	<div id="sellzone" style="display:none">
+		<h2 class="sellh">Vendre des kubes rares</h2>
+		<p class="text">La Boutique rachète les kubes les plus rares du Monde de Kube contre des
+			<span class="token">jetons <img src="img/muxxu/token.png" alt="" style="vertical-align:-20%"></span>.
+			Tous les kubes de votre inventaire sont rachetés, d'où qu'ils viennent : Coffre, mégakube, ou ramassés dans le monde.
+			<span id="sellcap"></span></p>
+		<ul class="shop sell" id="sell"></ul>
+		<div class="clear"></div>
+	</div>
+</div>
+<script type="module" src="js/pages/boutique.js"></script>
+</body>
+</html>

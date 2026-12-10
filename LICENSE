@@ -1,0 +1,18 @@
+Kube — portage HTML5
+
+Kube © Motion Twin. Le code source et les graphismes d'origine du jeu ont été publiés par Motion Twin
+(https://github.com/motion-twin/WebGamesArchives) sous licence Creative Commons
+Attribution - Pas d'Utilisation Commerciale - Partage dans les Mêmes Conditions 4.0 International (CC BY-NC-SA 4.0).
+
+Ce portage, qui en dérive, est distribué sous la même licence :
+https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode.fr
+
+Vous pouvez le copier, le modifier et le redistribuer, à condition :
+- de créditer Motion Twin (jeu d'origine) et ce portage ;
+- de ne pas en faire un usage commercial ;
+- de distribuer vos modifications sous la même licence.
+
+Les petites images de la barre Muxxu (public/img/muxxu/) ne font pas partie de l'archive publiée par Motion Twin :
+elles viennent du site d'origine via web.archive.org et restent la propriété de Motion Twin.
+De même, la police public/img/pf_tempesta_five_condensed.ttf (PF Tempesta Five, de Yuji Oshimoto), utilisée par les styles du site
+d'origine, vient du site d'origine et reste soumise aux conditions de son auteur.

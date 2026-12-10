@@ -1,0 +1,10 @@
+# fins de ligne Unix dans le dépôt, quel que soit le système (sauf les scripts Windows)
+* text=auto eol=lf
+*.bat text eol=crlf
+*.png binary
+*.gif binary
+*.jpg binary
+*.ico binary
+*.ttf binary
+*.bin binary
+*.mp4 binary

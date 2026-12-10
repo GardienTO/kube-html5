@@ -1,0 +1,5 @@
+{
+	"require": { "eternaltwin/cli": "^0.16" },
+	"config": { "allow-plugins": { "civicrm/composer-compile-plugin": true } },
+	"extra": { "compile-whitelist": ["eternaltwin/exe"] }
+}

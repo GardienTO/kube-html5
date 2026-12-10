@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+<!-- Palmes Kubéa Or (niv. 3, dorées) : objet du portage, dessiné dans le style des objets d'origine (peinture douce, ombre portée) -->
+<defs>
+	<linearGradient id="blade" x1="0" y1="0" x2="1" y2="0">
+		<stop offset="0" stop-color="#7a5408"/>
+		<stop offset="0.35" stop-color="#f6d362"/>
+		<stop offset="0.6" stop-color="#d9a520"/>
+		<stop offset="1" stop-color="#6b4806"/>
+	</linearGradient>
+	<linearGradient id="bladeB" x1="0" y1="0" x2="1" y2="0">
+		<stop offset="0" stop-color="#6b4806"/>
+		<stop offset="0.4" stop-color="#3a86c4"/>
+		<stop offset="1" stop-color="#123c68"/>
+	</linearGradient>
+	<linearGradient id="pocket" x1="0" y1="0" x2="1" y2="1">
+		<stop offset="0" stop-color="#5b6168"/>
+		<stop offset="0.5" stop-color="#33383e"/>
+		<stop offset="1" stop-color="#191c20"/>
+	</linearGradient>
+	<linearGradient id="fade" x1="0" y1="1" x2="0" y2="0">
+		<stop offset="0" stop-color="#000" stop-opacity="0.35"/>
+		<stop offset="0.5" stop-color="#000" stop-opacity="0"/>
+	</linearGradient>
+	<filter id="shadow" x="-20%" y="-20%" width="150%" height="150%">
+		<feDropShadow dx="5" dy="8" stdDeviation="5" flood-color="#0b2a3d" flood-opacity="0.55"/>
+	</filter>
+	<filter id="dark"><feComponentTransfer><feFuncR type="linear" slope="0.72"/><feFuncG type="linear" slope="0.74"/><feFuncB type="linear" slope="0.8"/></feComponentTransfer></filter>
+	<filter id="soft"><feGaussianBlur stdDeviation="2"/></filter>
+	<!-- une palme, pointe vers le haut ; le chausson en bas -->
+	<g id="fin">
+		<path d="M-30 40 C-36 0 -48 -60 -52 -112 C-30 -100 -14 -104 0 -116 C14 -104 30 -100 52 -112 C48 -60 36 0 30 40 Z" fill="url(#blade)" stroke="#4a3304" stroke-width="3" stroke-linejoin="round"/>
+		<path d="M-30 40 C-36 0 -48 -60 -52 -112 C-30 -100 -14 -104 0 -116 C14 -104 30 -100 52 -112 C48 -60 36 0 30 40 Z" fill="url(#fade)"/>
+		<!-- nervures en caoutchouc -->
+		<path d="M-31 36 C-37 -4 -46 -60 -50 -108" fill="none" stroke="#22262b" stroke-width="7" stroke-linecap="round"/>
+		<path d="M31 36 C37 -4 46 -60 50 -108" fill="none" stroke="#22262b" stroke-width="7" stroke-linecap="round"/>
+		<path d="M0 30 L0 -100" stroke="#7a5408" stroke-width="4" opacity="0.6"/>
+		<path d="M-18 20 C-22 -20 -28 -60 -32 -96" fill="none" stroke="#fff6c8" stroke-width="4" opacity="0.55" filter="url(#soft)"/>
+		<!-- chausson -->
+		<path d="M-32 30 C-40 60 -36 96 -18 110 C-6 118 6 118 18 110 C36 96 40 60 32 30 C18 38 -18 38 -32 30 Z" fill="url(#pocket)" stroke="#111316" stroke-width="3" stroke-linejoin="round"/>
+		<ellipse cx="0" cy="88" rx="18" ry="20" fill="#0d0f12"/>
+		<path d="M-18 84 C-16 74 -8 68 2 68" fill="none" stroke="#8a9097" stroke-width="3" opacity="0.7" stroke-linecap="round"/>
+		<path d="M-30 38 C-28 54 -28 70 -24 84" fill="none" stroke="#7d848c" stroke-width="3" opacity="0.6" stroke-linecap="round"/>
+		<!-- logo -->
+		<text x="0" y="-40" font-family="Verdana" font-weight="bold" font-size="15" fill="#4a3304" text-anchor="middle" transform="rotate(-90 0 -40)" opacity="0.9">KUBÉA OR</text>
+	</g>
+</defs>
+<g filter="url(#shadow)">
+<g transform="translate(122 114) scale(0.8) translate(-120 -124)">
+	<!-- palme du fond, plus sombre -->
+	<g transform="translate(92 136) rotate(-28) scale(0.92)">
+		<use href="#fin" filter="url(#dark)"/>
+	</g>
+	<g transform="translate(140 140) rotate(22)">
+		<use href="#fin"/>
+	</g>
+</g>
+</g>
+</svg>
