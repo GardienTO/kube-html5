@@ -55,7 +55,12 @@ export async function save(ctx) {
 	if (input.owner !== undefined && input.owner !== null && int(input.owner) !== me.id) fail('Cette sauvegarde appartient à un autre compte.', 409);
 	if (!isObj(input.state)) fail('Sauvegarde invalide.');
 	let s = obj(input.state);
-	if (Buffer.byteLength(jenc(s)) > 65536) fail('Sauvegarde trop grosse.');   // ~1 Ko d'habitude
+	// ~1 Ko d'habitude ; les zones découvertes (Dolmens) sont comptées à part : elles dépassent 64 Ko chez les grands explorateurs
+	// (« Sauvegarde trop grosse » au retour du Dématérialisateur) et, pour un joueur, le serveur les remplace par les siennes
+	const disc = s.discovered;
+	delete s.discovered;
+	if (Buffer.byteLength(jenc(s)) > 65536 || (disc !== undefined && Buffer.byteLength(jenc(disc)) > 4 << 20)) fail('Sauvegarde trop grosse.');
+	if (disc !== undefined) s.discovered = disc;
 	delete s.items; delete s.rentals; delete s.pins;   // gérés par le serveur
 	const admin = !!me.is_admin;
 	const old = isObj(jdec(me.state, {})) ? jdec(me.state, {}) : {};
