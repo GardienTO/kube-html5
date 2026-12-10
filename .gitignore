@@ -4,8 +4,11 @@
 # images d'une ancienne installation (photos et avatars sont maintenant en base : tools/import_uploads.mjs)
 uploads/
 
-# fichiers générés (dist/ : site construit par npm run build)
-dist/
+# fichiers générés par npm run build : site construit (public/) et serveur (build/) ; à la racine seulement (src/public/ est
+# dans le dépôt)
+/public/
+/build/
+/dist/
 cache/
 archive/
 

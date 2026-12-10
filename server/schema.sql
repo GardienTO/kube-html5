@@ -1,4 +1,4 @@
--- Schéma de la base PostgreSQL (12 et plus) de Kube. Appliqué par le serveur à chaque démarrage (server/core/db.mjs, migrate) :
+-- Schéma de la base PostgreSQL (12 et plus) de Kube. Appliqué par « npm run db:sync » (server/dbsync.mjs), hors du serveur :
 -- tout est « IF NOT EXISTS », une base existante ne perd rien et reçoit les tables, colonnes et index qui lui manquent.
 -- Dates en UTC (TIMESTAMP sans fuseau, connexion réglée en UTC) ; booléens en SMALLINT 0 / 1.
 
@@ -489,4 +489,11 @@ CREATE TABLE IF NOT EXISTS avatar_files (
 CREATE TABLE IF NOT EXISTS world_files (
 	name VARCHAR(40) NOT NULL PRIMARY KEY,
 	data BYTEA NOT NULL
+);
+
+-- empreinte (SHA-256) du dernier schema.sql appliqué par db:sync : le serveur refuse de démarrer sur une base pas à jour
+CREATE TABLE IF NOT EXISTS schema_sync (
+	id SMALLINT PRIMARY KEY,
+	hash TEXT NOT NULL,
+	at TIMESTAMP NOT NULL
 );

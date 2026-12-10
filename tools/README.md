@@ -21,7 +21,8 @@ racine du dépôt. Chaque fichier explique son usage en tête. La construction d
 |---|---|
 | `docker/` | Tout en local d'un coup : `cd tools/docker && docker compose up -d` (nginx, serveur Node, PostgreSQL, Eternaltwin de test). |
 | `serveur/` | Exemples prêts à copier pour un vrai serveur : systemd (`kube.service`), nginx, Apache. |
-| `serve.mjs [port]` | Jeu en **solo** (`npm run solo`), sans base de données ni comptes : sert le site construit (`dist/`). |
+| `build-server.mjs` | Copie le serveur (`server/`) dans `build/` : seconde moitié de `npm run build`, après le site (Vite). |
+| `serve.mjs [port]` | Jeu en **solo** (`npm run solo`), sans base de données ni comptes : sert le site construit (`public/`). |
 
 ## Tests
 
@@ -39,6 +40,6 @@ racine du dépôt. Chaque fichier explique son usage en tête. La construction d
 
 | Fichier / dossier | Rôle |
 |---|---|
-| `swf.py`, `extract.py`, `atlas.py` | Textures des kubes : lues dans le Flash d'origine (`client/gfx.swf`), assemblées dans `public/tex/atlas.png`. |
+| `swf.py`, `extract.py`, `atlas.py` | Textures des kubes : lues dans le Flash d'origine (`client/gfx.swf`), assemblées dans `src/public/tex/atlas.png`. |
 | `items/` | Icônes des objets et récompenses ajoutés au portage (SVG, `reward_icons.py`). |
 | `musee/` | Données du « Monde d'origine » à partir de l'archive Eternaltwin (voir `musee/README.md`). |

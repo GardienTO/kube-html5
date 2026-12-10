@@ -1,12 +1,13 @@
-// Base de données PostgreSQL (schéma : server/schema.sql, appliqué au démarrage).
+// Base de données PostgreSQL (schéma : server/schema.sql, appliqué par « npm run db:sync », hors du serveur).
 // Connexion : KUBE_DB_URL (postgres://utilisateur:mot de passe@hôte:port/base) ou DATABASE_URL, sinon KUBE_DB_HOST, KUBE_DB_PORT,
 // KUBE_DB_NAME, KUBE_DB_USER, KUBE_DB_PASS (l'ancien KUBE_DB_DSN « pgsql:host=…;dbname=… » est aussi compris).
 // Chaque requête HTTP prend une connexion du pool à sa première requête SQL et la rend à la fin (transaction annulée si
 // elle est restée ouverte). Les requêtes s'écrivent avec des « ? », comme avant ; les dates sont en UTC.
+import crypto from 'node:crypto';
 import fs from 'node:fs';
-import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import pg from 'pg';
-import { cfg, ROOT } from '../config.mjs';
+import { cfg } from '../config.mjs';
 
 // valeurs telles que le jeu les attend : dates en texte UTC (« 2026-12-03 10:00:00 »), BIGINT (COUNT, identifiants) et
 // NUMERIC (SUM) en nombres
@@ -100,8 +101,28 @@ export class Db {
 	}
 }
 
-// schéma de la base : appliqué à chaque démarrage (tout est « IF NOT EXISTS » : une base existante ne perd rien)
+// schéma de la base (schema.sql, à côté du dossier core/ : server/ ou build/) : appliqué par « npm run db:sync » (dbsync.mjs), pas
+// par le serveur, dont le compte n'a pas forcément le droit de changer le schéma. Tout est « IF NOT EXISTS » : une base existante
+// ne perd rien. L'empreinte du fichier appliqué est gardée (schema_sync) : le serveur refuse de démarrer sur une base pas à jour.
+const SCHEMA = fileURLToPath(new URL('../schema.sql', import.meta.url));
+const schemaSql = () => fs.readFileSync(SCHEMA, 'utf8');
+export const schemaHash = () => crypto.createHash('sha256').update(schemaSql()).digest('hex');
 export async function migrate() {
-	const sql = fs.readFileSync(path.join(ROOT, 'server/schema.sql'), 'utf8');
+	const sql = schemaSql();
 	await pool.query(sql);
+	await pool.query(`INSERT INTO schema_sync (id, hash, at) VALUES (1, $1, CURRENT_TIMESTAMP) ON CONFLICT (id) DO UPDATE SET hash = $1, at = CURRENT_TIMESTAMP`,
+		[crypto.createHash('sha256').update(sql).digest('hex')]);
+}
+// au démarrage du serveur : 'ok', 'missing' (base vide ou jamais synchronisée), 'old' (schema.sql a changé depuis le dernier
+// db:sync) ou 'unknown' (table schema_sync illisible pour ce compte : on démarre quand même)
+export async function schemaState() {
+	try {
+		const r = await pool.query('SELECT hash FROM schema_sync WHERE id = 1');
+		if (!r.rows.length) return 'missing';
+		return r.rows[0].hash === schemaHash() ? 'ok' : 'old';
+	} catch (e) {
+		if (e.code === '42P01') return 'missing';   // table absente
+		if (e.code === '42501') return 'unknown';   // pas le droit de la lire
+		throw e;
+	}
 }

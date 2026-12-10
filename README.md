@@ -2,7 +2,7 @@
 
 Portage non officiel de **Kube** (Motion Twin, Muxxu, 2010) en HTML5/WebGL2, avec le site d'origine refait et un monde
 partagé en ligne. Aucun Flash : du HTML, du CSS et des modules JavaScript côté navigateur (`src/`, construits par Vite dans
-`dist/`), et un seul serveur Node.js (Express + PostgreSQL) qui sert le site construit, l'API du jeu, le temps réel (WebSocket)
+`public/`), et un seul serveur Node.js (Express + PostgreSQL) qui sert le site construit, l'API du jeu, le temps réel (WebSocket)
 et fait son ménage.
 
 > **Projet de fan, non officiel.** Ce portage n'est ni fait, ni soutenu, ni approuvé par Motion Twin, qui reste titulaire
@@ -30,16 +30,18 @@ toute la configuration passe par des variables d'environnement (`tools/docker/do
 l'inscription : sur un serveur sans Eternaltwin). `node tools/test/rt_bot.mjs` fait jouer un bot sur le temps réel.
 
 **Sans Docker** : Node.js 20.19+ et PostgreSQL 12+ ; `cp .env.example .env` (le remplir), puis `npm ci`, `npm run build`
-et `npm start` (ou `yarn install`, `yarn build` et `yarn start`), et ouvrir <http://localhost:8080/>.
+`npm run db:sync` et `npm start` (ou `yarn install`, `yarn build`, `yarn db:sync` et `yarn start`), et ouvrir <http://localhost:8080/>.
 
 **Mode solo** (sans base de données : pas de comptes, tout est enregistré dans le navigateur) : double-cliquer sur
 `lancer-serveur.bat` (il faut Node.js), ou `npm ci`, `npm run build` puis `npm run solo`, et ouvrir <http://localhost:8080/>.
 
 **Mise en ligne** : voir [INSTALL.md](INSTALL.md).
 
-**Construction** : `npm run build` (Vite) prend les pages, le JS et le CSS de `src/`, les assemble et les écrit dans `dist/`
-avec l'empreinte de leur contenu dans le nom (`dist/assets/jouer-0viF8NVP.js`), plus une copie de `public/`. `dist/` n'est pas
-dans le dépôt : à reconstruire après chaque modification de `src/` ou `public/` (`npm run watch` le fait tout seul).
+**Construction** : `npm run build` (Vite) prend les pages, le JS et le CSS de `src/`, les assemble et les écrit dans `public/`
+avec l'empreinte de leur contenu dans le nom (`public/assets/jouer-0viF8NVP.js`), plus une copie de `src/public/` ; puis il
+copie le serveur (`server/`) dans `build/`, que lancent `npm start` et `npm run db:sync` (schéma de la base, à lancer avant le
+serveur). `public/` et `build/` ne sont pas dans le dépôt : à reconstruire après chaque modification (`npm run watch` refait
+`public/` tout seul ; `npm run dev` lance le serveur depuis `server/`).
 
 ## Organisation
 
@@ -57,10 +59,11 @@ dans le dépôt : à reconstruire après chaque modification de `src/` ou `publi
 | `src/js/admin.js` | Panneau d'administration |
 | `src/js/text.js` | Petits outils communs (texte sûr pour le HTML, dates) |
 | `src/css/` | Styles (`muxxu.css` et `kube.css` d'origine, `port.css` pour le portage) |
-| `public/` | Fichiers copiés tels quels dans le site : images (`img/`), textures (`tex/`), `favicon.ico`, `manifest.json` |
-| `dist/` | Le site construit (`npm run build`), seul dossier servi par le serveur ; pas dans le dépôt |
-| `server/` | Le serveur Node : démarrage (`index.mjs`), configuration (`config.mjs`), application Express (`app.mjs`), temps réel (`realtime.mjs`), ménage quotidien (`maintenance.mjs`), schéma PostgreSQL (`schema.sql`) |
-| `server/routes/` | Adresses : pages et fichiers du site (`site.mjs` : `dist/`, photos des joueurs, musée), API `<base>api/<action>` et connexion Eternaltwin `<base>auth/etwin` (`api.mjs`) |
+| `src/public/` | Fichiers copiés tels quels dans le site : images (`img/`), textures (`tex/`), `favicon.ico`, `manifest.json` |
+| `public/` | Le site construit (`npm run build`), seul dossier servi par le serveur ; pas dans le dépôt |
+| `build/` | Le serveur construit (copie de `server/` par `npm run build`), lancé par `npm start` ; pas dans le dépôt |
+| `server/` | Le serveur Node : démarrage (`index.mjs`), configuration (`config.mjs`), application Express (`app.mjs`), temps réel (`realtime.mjs`), ménage quotidien (`maintenance.mjs`), schéma PostgreSQL (`schema.sql`, appliqué par `dbsync.mjs` : `npm run db:sync`) |
+| `server/routes/` | Adresses : pages et fichiers du site (`site.mjs` : `public/`, photos des joueurs, musée), API `<base>api/<action>` et connexion Eternaltwin `<base>auth/etwin` (`api.mjs`) |
 | `server/controllers/` | Un fichier par partie de l'API : comptes, partie, boutique, monde, chat, locations, forums, photos, Eternaltwin, administration (`admin/`) |
 | `server/game/` | Règles du jeu : joueurs, anti-triche, monde partagé, zones, photos, réglages, constantes |
 | `server/core/` | Base de données, sessions, verrous, contexte d'une requête, conversions de valeurs |
@@ -94,9 +97,9 @@ dans le dépôt : à reconstruire après chaque modification de `src/` ou `publi
 - **Règles serveur** (non publiées), d'après [Twinpedia](https://twin.tithom.fr/muxxu/kube) : Coffres, mégakubes 3×3×3,
   dolmens qui révèlent 5×5 zones, énergie de 125 kubes remise à zéro à minuit, zones de départ, boutique et prix,
   récompenses, noms officiels des kubes.
-- **Smileys** : ceux des forums Motion Twin et le :calim: de Muxxu, tirés de la même archive (`public/img/smile/`).
+- **Smileys** : ceux des forums Motion Twin et le :calim: de Muxxu, tirés de la même archive (`src/public/img/smile/`).
 - **Graphismes** : textures extraites de `client/gfx.swf` (`tools/extract.py`, `tools/atlas.py`) ; images du site
-  (`www/img`, `client/game_gfx`). Les petites images de la barre Muxxu (`public/img/muxxu/`) ne font pas partie de l'archive
+  (`www/img`, `client/game_gfx`). Les petites images de la barre Muxxu (`src/public/img/muxxu/`) ne font pas partie de l'archive
   sous licence : elles viennent du site d'origine via web.archive.org.
 - **Pages** : reconstruites d'après le HTML et le CSS d'origine archivés sur web.archive.org et une vidéo de 2011.
 
@@ -108,7 +111,7 @@ dans le dépôt : à reconstruire après chaque modification de `src/` ou `publi
   Gants de terrassier, Montre Kwatch (jour, crépuscule, nuit). Leurs icônes sont dessinées en SVG (`tools/items/`).
 - Photos en grand avec commentaires, forum de Kube, forums de zone, droits partagés sur les zones louées.
 - Jouable sur téléphone et tablette, debout ou couché, avec des commandes tactiles ; ajouté à l'écran d'accueil
-  (`public/manifest.json`, icônes `public/img/app/`), il s'ouvre sans les barres du navigateur.
+  (`src/public/manifest.json`, icônes `src/public/img/app/`), il s'ouvre sans les barres du navigateur.
 - Options (sous le jeu) : vue large, zoom, vitesse de marche ; pour les administrateurs : vol, énergie illimitée, etc.
 - Choix propres au portage : chances des Coffres (Or 30 %, Caisse 20 %, Rubix 15 %, Ressort 15 %, Sombre 15 %, Forum 5 %),
   durée de nage, jetons gratuits.

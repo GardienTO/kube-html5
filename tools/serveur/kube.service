@@ -2,6 +2,7 @@
 # À copier dans /etc/systemd/system/kube.service, adapter User et WorkingDirectory, puis :
 #   systemctl daemon-reload && systemctl enable --now kube
 # Journal : journalctl -u kube -f      Mise à jour du code : systemctl restart kube (arrêt propre, ~1 s de coupure)
+# Mise à jour : npm ci && npm run build && npm run db:sync (compte qui peut changer le schéma), puis systemctl restart kube
 [Unit]
 Description=Kube (serveur Node : pages, API, temps réel)
 After=network-online.target postgresql.service
@@ -14,7 +15,7 @@ Group=kube
 WorkingDirectory=/srv/kube
 # configuration : /srv/kube/.env (lu par le serveur lui-même), ou des lignes Environment=KUBE_...=... ici
 Environment=NODE_ENV=production
-ExecStart=/usr/bin/node server/index.mjs
+ExecStart=/usr/bin/node build/index.mjs
 Restart=always
 RestartSec=2
 TimeoutStopSec=15

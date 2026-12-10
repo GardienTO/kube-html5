@@ -1,11 +1,11 @@
 # Icônes des récompenses ajoutées au portage. Comme les séries d'origine (zones x25 / x250 / x2500, kubes découverts x20 / x40...),
 # chaque nouveau palier reprend l'icône d'origine de sa série (même dessin, mêmes ombrages, même cadre à trois liserés)
 # et la décline en version « supérieure » (autres teintes, or). Les traces de pas reprennent la palette exacte de la série des zones.
-# Usage, depuis kube-html5/ : python tools/items/reward_icons.py   (écrit public/img/icons/r_*.png)
+# Usage, depuis kube-html5/ : python tools/items/reward_icons.py   (écrit src/public/img/icons/r_*.png)
 import colorsys
 from PIL import Image
 
-SRC = 'public/img/icons/'
+SRC = 'src/public/img/icons/'
 
 def load(name):
     return Image.open(SRC + name).convert('RGBA')

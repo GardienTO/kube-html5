@@ -2,7 +2,7 @@
 """Sort en PNG les images exportées d'un fichier Flash (textures des kubes : client/gfx.swf du jeu d'origine).
 
 Chaque image porte le nom de son symbole exporté (BAmethyste.png, BCaverns.png...). Ensuite, tools/atlas.py
-assemble les textures 16 x 16 dans public/tex/atlas.png.
+assemble les textures 16 x 16 dans src/public/tex/atlas.png.
 
     python tools/extract.py gfx.swf dossier_de_sortie
 """

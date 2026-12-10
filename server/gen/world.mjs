@@ -47,7 +47,7 @@ if (key && existsSync(keepFile)) {
 // côté, le serveur envoie les vrais kubes (revealVeins dans server/game/world.mjs). Le .gz (vérité du serveur) n'est pas touché.
 const seeThrough = new Uint8Array(256);
 seeThrough[0] = 1;
-for (const b of buildBlockTable(JSON.parse(readFileSync(new URL('../../public/tex/atlas.json', import.meta.url), 'utf8')))) if (b && b.kind !== K_SOLID) seeThrough[b.id] = 1;
+for (const b of buildBlockTable(JSON.parse(readFileSync(new URL('../../src/public/tex/atlas.json', import.meta.url), 'utf8')))) if (b && b.kind !== K_SOLID) seeThrough[b.id] = 1;
 seeThrough[B.BWater] = 1;
 const VEIN = new Uint8Array(256);
 for (const v of [B.BAmethyste, B.BEmeraude, B.BRubis, B.BSaphir, B.BGold, B.BDolpart]) { VEIN[v] = 1; seeThrough[v] = 0; }

@@ -1,9 +1,9 @@
 # Gants de terrassier niv. 2 et 3 : la vraie image des gants (img/gloves.png) recolorée, le dessin d'origine ne change pas.
 # Cuir (teinte fauve) et poignet (kaki) sont reconnus par leur teinte, puis changés en gardant la luminosité de chaque pixel.
-# Usage, depuis kube-html5/ : python tools/items/gloves_levels.py   (écrit public/img/gloves2.png et gloves3.png)
+# Usage, depuis kube-html5/ : python tools/items/gloves_levels.py   (écrit src/public/img/gloves2.png et gloves3.png)
 import colorsys
 from PIL import Image
-src=Image.open('public/img/gloves.png').convert('RGBA')
+src=Image.open('src/public/img/gloves.png').convert('RGBA')
 def classify(r,g,b):
     h,s,v=colorsys.rgb_to_hsv(r/255,g/255,b/255)
     if s<0.12 or v<0.18: return 'other'
@@ -42,5 +42,5 @@ def variant(leather, cuff):
 # niv. 2 et 3 : cuir du niv. 1 un peu plus contrasté (reflets et coutures ressortent ; plus sombre, il paraissait terne à côté
 # des autres images), poignet bleu ardoise (niv. 2) ou rouge (niv. 3). Choix du 2026-12-05 (version « B »)
 LEATHER = (0, 1.08, 1.0, 1.18)
-variant(LEATHER, ((0.58,), 1.3, 1.1, 1.15)).save('public/img/gloves2.png')
-variant(LEATHER, ((0.0,), 2.6, 1.05, 1.15)).save('public/img/gloves3.png')
+variant(LEATHER, ((0.58,), 1.3, 1.1, 1.15)).save('src/public/img/gloves2.png')
+variant(LEATHER, ((0.0,), 2.6, 1.05, 1.15)).save('src/public/img/gloves3.png')

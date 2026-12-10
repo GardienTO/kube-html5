@@ -1,11 +1,11 @@
 // Kube en solo, sans base de données ni comptes (la partie est gardée dans le navigateur) : serveur de fichiers local pour le
-// site construit (dist/ : npm run build), aux mêmes adresses propres que le serveur du jeu, plus le musée (archive/) s'il est là.
+// site construit (public/ : npm run build), aux mêmes adresses propres que le serveur du jeu, plus le musée (archive/) s'il est là.
 //   node tools/serve.mjs [port]      (npm run solo)
 import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
 
-const ROOT = path.resolve(import.meta.dirname, '..'), DIST = path.join(ROOT, 'dist');
+const ROOT = path.resolve(import.meta.dirname, '..'), DIST = path.join(ROOT, 'public');
 if (!fs.existsSync(path.join(DIST, 'index.html'))) {
 	console.error('Le site n\'est pas construit : lancez d\'abord « npm run build » (ou yarn build).');
 	process.exit(1);

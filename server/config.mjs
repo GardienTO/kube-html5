@@ -34,13 +34,24 @@ export const WORLD_CACHE = dir('world_cache', 'cache/world');  // grandes zones 
 export const ARCHIVE = dir('archive', 'archive');             // musée (Monde d'origine), facultatif
 
 // connexion avec Eternaltwin : null si elle n'est pas remplie. Avec elle, les comptes se créent seulement par Eternaltwin.
-//   uri : Eternaltwin vu par le navigateur ; api : vu par ce serveur (par défaut uri) ; client, secret : application OAuth ;
-//   callback : adresse de <base>auth/etwin, exactement celle déclarée chez Eternaltwin
+// Variables écrites par Katal (outil de mise en ligne d'Eternaltwin) : ETERNALTWIN_URL, ETERNALTWIN_CLIENT_ID et
+// ETERNALTWIN_CLIENT_SECRET ; à défaut, les anciennes KUBE_ETWIN_URI, KUBE_ETWIN_CLIENT et KUBE_ETWIN_SECRET.
+//   uri : Eternaltwin vu par le navigateur ; api (KUBE_ETWIN_API) : vu par ce serveur (par défaut uri) ; client, secret :
+//   application OAuth ; callback (KUBE_ETWIN_CALLBACK, facultative) : adresse de <base>auth/etwin, exactement celle déclarée chez
+//   Eternaltwin ; absente, elle est déduite de la requête (etwinCallback)
+const env = k => { const v = process.env[k]; return v === undefined || v === '' ? null : String(v); };
 export function etwinCfg() {
-	const e = {};
-	for (const k of ['uri', 'api', 'client', 'secret', 'callback']) { const v = cfg('etwin_' + k); if (v !== null) e[k] = String(v); }
-	if (!e.uri || !e.client || !e.secret || !e.callback) return null;
+	const pick = (katal, k) => env(katal) ?? (cfg('etwin_' + k) === null ? null : String(cfg('etwin_' + k)));
+	const e = {
+		uri: pick('ETERNALTWIN_URL', 'uri'), client: pick('ETERNALTWIN_CLIENT_ID', 'client'), secret: pick('ETERNALTWIN_CLIENT_SECRET', 'secret'),
+		api: pick(null, 'api'), callback: pick(null, 'callback'),
+	};
+	if (!e.uri || !e.client || !e.secret) return null;
 	e.uri = e.uri.replace(/\/+$/, '') + '/';
 	e.api = (e.api || e.uri).replace(/\/+$/, '') + '/';
 	return e;
 }
+// adresse de retour d'Eternaltwin : KUBE_ETWIN_CALLBACK, sinon <site>auth/etwin d'après la requête (schéma et hôte vus par le
+// navigateur, relayés par le serveur web devant : X-Forwarded-Proto, X-Forwarded-Host ou Host). Une adresse fausse (Host imposé)
+// ne mène nulle part : Eternaltwin n'accepte que celle déclarée pour l'application.
+export const etwinCallback = (E, req) => E.callback || `${req.protocol}://${req.host}${BASE}auth/etwin`;

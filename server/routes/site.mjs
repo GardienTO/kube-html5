@@ -1,6 +1,6 @@
-// Pages et fichiers du site, construits par Vite dans dist/ (npm run build : src/ + public/ -> dist/). Les pages sont servies à
+// Pages et fichiers du site, construits par Vite dans public/ (npm run build : src/ + src/public/ -> public/). Les pages sont servies à
 // des adresses propres à la racine du site (leurs liens assets/, img/... en partent) : <base> (index.html), <base>play
-// (jouer.html), <base>joueur (mapage.html), <base>carte (carte.html)... Seul dist/ est servi, plus les photos des joueurs
+// (jouer.html), <base>joueur (mapage.html), <base>carte (carte.html)... Seul public/ est servi, plus les photos des joueurs
 // (uploads/, depuis la base : game/photos.mjs) et le musée (archive/) : jamais server/, src/, tools/, .env, node_modules...
 import fs from 'node:fs';
 import path from 'node:path';
@@ -8,13 +8,13 @@ import express from 'express';
 import { ROOT, BASE, ARCHIVE } from '../config.mjs';
 import { uploadsHandler } from '../game/photos.mjs';
 
-export const DIST = path.join(ROOT, 'dist');
+export const DIST = path.join(ROOT, 'public');   // site construit
 const ALIASES = { play: 'jouer', joueur: 'mapage' };          // adresse propre -> page
 const CLEAN = { index: '', jouer: 'play', mapage: 'joueur' };   // page -> adresse propre (les autres : leur nom)
 const YEAR = 'public, max-age=31536000, immutable';
 const IMAGES = new Set(['.png', '.gif', '.jpg', '.jpeg', '.svg', '.ico', '.webp']);
 
-// Cache : JS et CSS construits (dist/assets/, empreinte du contenu dans le nom : une nouvelle version change d'adresse) et Monde
+// Cache : JS et CSS construits (public/assets/, empreinte du contenu dans le nom : une nouvelle version change d'adresse) et Monde
 // d'origine (.bin, ne change jamais) gardés un an ; images un jour ; le reste (pages, textures .json, manifest) revalidé.
 function cacheHeaders(res, file) {
 	const ext = path.extname(file).toLowerCase();
@@ -52,7 +52,7 @@ export function siteRouter() {
 	});
 	r.get(/^\/admin\/(?:index\.html)?$/, (req, res) => res.redirect(301, BASE + 'admin'));
 
-	// fichiers construits (assets/), images, textures, favicon, manifest : tout dist/ sauf les pages (servies ci-dessous)
+	// fichiers construits (assets/), images, textures, favicon, manifest : tout public/ sauf les pages (servies ci-dessous)
 	r.use(files(DIST));
 
 	// pages

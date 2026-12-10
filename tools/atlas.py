@@ -4,7 +4,7 @@
 Produit atlas.png (256 x 256 : 16 textures par ligne, dans l'ordre alphabétique des noms) et atlas.json :
 {nom: {i: position dans l'atlas, t: a de la transparence, c: couleur moyenne [r, g, b] (cartes, particules)}}.
 
-    python tools/atlas.py dossier_des_textures public/tex
+    python tools/atlas.py dossier_des_textures src/public/tex
 """
 import json
 import os

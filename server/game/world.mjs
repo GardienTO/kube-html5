@@ -15,7 +15,7 @@ import os from 'node:os';
 import zlib from 'node:zlib';
 import { promisify } from 'node:util';
 import { execFile } from 'node:child_process';
-import { cfg, ROOT, WORLD_CACHE } from '../config.mjs';
+import { cfg, WORLD_CACHE } from '../config.mjs';
 import { fail } from '../core/context.mjs';
 import { B_WATER, B_INVISIBLE, B_MESSAGE, VEIN_KUBES } from './constants.mjs';
 import { publish } from '../realtime.mjs';
@@ -28,7 +28,7 @@ const execFileP = promisify(execFile);
 export const UNIVERSE = 0;
 export const RAW = 2097152;   // 256 x 256 x 32 kubes
 export const DIR = path.join(WORLD_CACHE, 'u' + UNIVERSE);
-const GEN = path.join(ROOT, 'server/gen/world.mjs');
+const GEN = path.join(import.meta.dirname, '../gen/world.mjs');   // à côté de ce fichier (server/ ou build/)
 
 export const worldPath = (bx, by) => path.join(DIR, `${bx}_${by}.bin`);
 export const addrOf = (x, y, z) => { const bx = Math.floor(x / 256), by = Math.floor(y / 256); return [bx, by, (x - bx * 256) | ((y - by * 256) << 8) | (z << 16)]; };

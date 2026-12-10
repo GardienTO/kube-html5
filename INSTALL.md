@@ -2,7 +2,8 @@
 
 Le site est un seul serveur **Node.js** (`server/`, Express) : il sert les pages, l'API du jeu, le temps réel (WebSocket) et fait
 lui-même son ménage quotidien. Les données sont dans **PostgreSQL**. Les pages, le JS et le CSS (`src/`) sont construits par
-**Vite** dans `dist/` (`npm run build`), le seul dossier du site que le serveur envoie aux navigateurs.
+**Vite** dans `public/` (`npm run build`), le seul dossier du site que le serveur envoie aux navigateurs ; la même commande
+copie le serveur dans `build/`, d'où il est lancé (`npm start`, `npm run db:sync`).
 
 Il faut **Node.js 20.19+** (22 conseillé), **PostgreSQL 12+**, et devant, un serveur web (nginx ou Apache) pour HTTPS.
 Pour essayer en local, `tools/docker/` monte tout cela d'un coup (voir le README).
@@ -12,12 +13,13 @@ Pour essayer en local, `tools/docker/` monte tout cela d'un coup (voir le README
 ```sh
 git clone … /srv/kube && cd /srv/kube
 npm ci                   # ou : yarn install   (Vite compris, pour la construction)
-npm run build            # ou : yarn build     (src/ + public/ -> dist/)
+npm run build            # ou : yarn build     (src/ + src/public/ -> public/ ; server/ -> build/)
 cp .env.example .env     # puis le remplir (étape 3)
+npm run db:sync          # ou : yarn db:sync   (tables de la base, étape 2)
 ```
 
 Après la construction, Vite n'est plus utile au serveur : `npm prune --omit=dev` le retire si l'on veut. On peut aussi
-construire ailleurs et n'envoyer que `dist/` avec le reste.
+construire ailleurs et n'envoyer que `public/` et `build/` avec le reste.
 
 Le site marche à la racine du domaine comme dans n'importe quel sous-dossier (`example.com/`, `example.com/kube/`…) : seul
 `KUBE_BASE_PATH` dépend de l'adresse choisie.
@@ -29,8 +31,13 @@ CREATE USER kube WITH PASSWORD 'un-vrai-mot-de-passe';
 CREATE DATABASE kube OWNER kube ENCODING 'UTF8';
 ```
 
-Rien d'autre : le serveur crée ses tables à son démarrage, et ajoute ce qui manque à une base plus ancienne
-(`server/schema.sql`, tout en « IF NOT EXISTS » : une base existante ne perd rien).
+Les tables sont créées par **`npm run db:sync`** (ou `yarn db:sync`), à lancer après `npm run build` et la configuration,
+puis à chaque mise à jour, **avant** de (re)démarrer le serveur. Il ajoute aussi ce qui manque à une base plus ancienne
+(`server/schema.sql`, tout en « IF NOT EXISTS » : une base existante ne perd rien). Le serveur ne touche pas au schéma : le
+compte qui le fait tourner peut n'avoir que le droit de lire et d'écrire les données, et seul `db:sync` a besoin du droit de
+changer le schéma (même configuration de base, avec un compte qui l'a). Le serveur refuse de démarrer sur une base vide ou
+dont le schéma n'est pas à jour (empreinte du dernier `schema.sql` appliqué, table `schema_sync`). Pour les tests locaux,
+`KUBE_DB_AUTO_SYNC=true` lui fait appliquer le schéma lui-même à son démarrage, comme avant.
 
 **Reprendre un Kube existant** (sauvegarde `kube.dump` faite par `pg_dump -Fc`) : la charger dans la base vide, avant le
 premier démarrage. Elle contient tout : comptes, monde modifié, photos, avatars, forum, messages, et `u0.keep`.
@@ -71,7 +78,7 @@ explications : `.env.example`. Au minimum :
 | `KUBE_BASE_PATH` | dossier du site sur le domaine : `/kube/` pour example.com/kube/, `/` à la racine |
 | `KUBE_DB_URL` | `postgres://kube:MOT_DE_PASSE@127.0.0.1:5432/kube` |
 | `KUBE_WORLD_SECRET` | long texte au hasard (`openssl rand -hex 32`), **avant le premier joueur** |
-| `KUBE_ETWIN_*` | connexion avec Eternaltwin (étape 6) |
+| `ETERNALTWIN_*` | connexion avec Eternaltwin (étape 6) |
 
 **Secret du monde** : tout le monde en ligne en dérive (relief, îles, biomes, filons, Coffres). Le navigateur ne le génère pas :
 le serveur envoie seulement les grandes zones autour du joueur, et la carte du site seulement les zones qu'il a découvertes ; la
@@ -96,7 +103,7 @@ une fois, dès qu'il y a un administrateur (au démarrage, ou à la première co
 ## 4. Lancer
 
 ```sh
-npm start                # ou : yarn start   (= node server/index.mjs)
+npm start                # ou : yarn start   (= node build/index.mjs)
 ```
 
 Il écoute sur `HOST:PORT` (127.0.0.1:8080 par défaut) ; le temps réel est à l'adresse `<site>ws` du même port, ou sur son propre
@@ -106,8 +113,8 @@ prêt à copier dans `tools/serveur/kube.service` (`systemctl enable --now kube`
 ## 5. Serveur web
 
 Il ne fait que relayer : le serveur Node s'occupe lui-même des pages, du cache navigateur, de la compression et des en-têtes de
-sécurité, et ne sert que ce qui doit l'être : `dist/`, les photos des joueurs et le musée (jamais `.env`, `server/`, `src/`,
-`tools/`...). Exemples prêts à copier, WebSocket compris :
+sécurité, et ne sert que ce qui doit l'être : `public/`, les photos des joueurs et le musée (jamais `.env`, `server/`, `build/`,
+`src/`, `tools/`...). Exemples prêts à copier, WebSocket compris :
 
 - **nginx** : `tools/serveur/nginx-kube.conf` ;
 - **Apache** (modules `proxy`, `proxy_http`, `proxy_wstunnel`, `headers`) : `tools/serveur/apache-kube.conf`.
@@ -115,13 +122,14 @@ sécurité, et ne sert que ce qui doit l'être : `dist/`, les photos des joueurs
 Le serveur web doit transmettre `X-Forwarded-For` (adresse du joueur : anti-triche, limites) et `X-Forwarded-Proto` (cookie de
 session `Secure` en HTTPS). Ces en-têtes ne sont crus que venant de la machine elle-même ou d'un réseau privé.
 
-**Hébergement façon Eternaltwin** (le dépôt est cloné, `yarn build`, puis le processus est lancé avec `PORT` et `WSS_PORT` dans
-`.env`, nginx relayant le site vers `PORT` et `/ws` vers `WSS_PORT`) : c'est exactement ce que fait le serveur, avec
-`KUBE_BASE_PATH=/`.
+**Hébergement façon Eternaltwin** (Katal : le dépôt est cloné, `yarn build` met le serveur dans `build/` et le site dans
+`public/`, `yarn db:sync` applique le schéma avec un compte qui en a le droit, puis le processus est lancé avec `PORT`,
+`WSS_PORT` et les variables `ETERNALTWIN_*`, nginx relayant le site vers `PORT` et `/ws` vers `WSS_PORT`) : c'est exactement ce
+que fait le serveur, avec `KUBE_BASE_PATH=/`.
 
 ## 6. Connexion avec Eternaltwin
 
-Avec les variables `KUBE_ETWIN_*`, les joueurs se connectent avec leur compte [Eternaltwin](https://eternaltwin.org)
+Avec les variables `ETERNALTWIN_*`, les joueurs se connectent avec leur compte [Eternaltwin](https://eternaltwin.org)
 (OAuth 2, adresse `<site>auth/etwin`) ; le site ne propose plus d'inscription ni de jeu sans compte :
 
 - « Connexion » mène directement à Eternaltwin ; nouveau joueur : un compte Kube est créé, avec le nom d'Eternaltwin comme
@@ -135,16 +143,20 @@ Avec les variables `KUBE_ETWIN_*`, les joueurs se connectent avec leur compte [E
   passe effacé, et il ne se connecte plus que par Eternaltwin ;
 - un compte Eternaltwin = un joueur Kube (`players.etwin_id`, unique).
 
-En ligne, l'application est enregistrée par un administrateur d'Eternaltwin, qui donne le secret ; l'adresse de retour déclarée
-doit être exactement `KUBE_ETWIN_CALLBACK`, en principe `https://example.com/kube/auth/etwin` (l'ancienne adresse
-`…/api/etwin.php` est toujours acceptée) :
+En ligne, l'application est enregistrée par un administrateur d'Eternaltwin, qui donne le secret. Ce sont les variables que
+Katal (l'outil de mise en ligne d'Eternaltwin) écrit lui-même :
 
 ```sh
-KUBE_ETWIN_URI=https://eternaltwin.org/
-KUBE_ETWIN_CLIENT=kube@clients
-KUBE_ETWIN_SECRET=…
-KUBE_ETWIN_CALLBACK=https://example.com/kube/auth/etwin
+ETERNALTWIN_URL=https://eternaltwin.org/
+ETERNALTWIN_CLIENT_ID=kube@clients
+ETERNALTWIN_CLIENT_SECRET=…
 ```
+
+L'adresse de retour déclarée chez Eternaltwin est `<site>auth/etwin` (`https://example.com/kube/auth/etwin` ; l'ancienne
+adresse `…/api/etwin.php` est toujours acceptée). Le serveur la déduit de la requête (hôte et `X-Forwarded-Proto` transmis par
+le serveur web) ; `KUBE_ETWIN_CALLBACK` la fixe si besoin. Les anciennes variables `KUBE_ETWIN_URI`, `KUBE_ETWIN_CLIENT` et
+`KUBE_ETWIN_SECRET` sont encore comprises quand les `ETERNALTWIN_*` sont absentes ; `KUBE_ETWIN_API` donne une autre adresse
+d'Eternaltwin vue par le serveur (par défaut, la même).
 
 En local, `docker compose` lance aussi un Eternaltwin de test (<http://localhost:50320/>, service `etwin`, application
 `kube@clients` déclarée dans `tools/docker/etwin/eternaltwin.toml`, configuration dans `tools/docker/docker-compose.yml`).
@@ -213,10 +225,10 @@ comptes `Charge001`, `Charge002`… (voir l'en-tête des scripts).
 ## Mettre à jour le code
 
 ```sh
-git pull && npm ci && npm run build && systemctl restart kube
+git pull && npm ci && npm run build && npm run db:sync && systemctl restart kube
 ```
 
-Les fichiers JS et CSS construits portent l'empreinte de leur contenu dans leur nom (`dist/assets/site-Dppyk2XC.js`) : le
+Les fichiers JS et CSS construits portent l'empreinte de leur contenu dans leur nom (`public/assets/site-Dppyk2XC.js`) : le
 navigateur les garde un an, et une nouvelle version change de nom, donc d'adresse. Les pages, elles, sont toujours revalidées.
 Le serveur peut tourner pendant `npm run build` ; les joueurs ont la nouvelle version au rechargement de la page.
 

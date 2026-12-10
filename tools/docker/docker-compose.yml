@@ -1,7 +1,7 @@
 # Environnement de test local : http://localhost:8090/kube/  (le site dans un sous-dossier /kube/, comme en ligne)
 #   web   : nginx (nginx.conf), relaie tout vers le serveur Node, comme en ligne
 #   app   : serveur Node de Kube (server/) : pages, API, temps réel (WebSocket /kube/ws), ménage quotidien
-#   db    : PostgreSQL (schéma appliqué par le serveur à son démarrage)
+#   db    : PostgreSQL (schéma appliqué par server/dbsync.mjs, comme « npm run db:sync », avant le serveur)
 #   etwin : Eternaltwin de test (etwin/), http://localhost:50320/
 # Lancer : docker compose up -d   (dans ce dossier). Après une modification de server/ : docker compose restart app.
 # Toute la configuration passe par des variables d'environnement (liste : .env.example à la racine). Les valeurs ci-dessous ne
@@ -16,8 +16,9 @@ services:
     image: node:22-slim
     working_dir: /app
     # dépendances installées dans le conteneur (volume node_modules, Vite compris), seulement quand package-lock.json change ;
-    # site construit (dist/) à chaque démarrage. Pendant qu'on modifie src/ : « npm run watch » sur sa machine reconstruit dist/,
-    # que ce conteneur sert aussitôt (même dossier).
+    # site construit (public/) et schéma de la base à chaque démarrage. Pendant qu'on modifie src/ : « npm run watch » sur sa
+    # machine reconstruit public/, que ce conteneur sert aussitôt (même dossier). Le serveur tourne depuis server/ (la source) :
+    # « docker compose restart app » suffit après une modification, sans copier dans build/.
     command:
       - sh
       - -c
@@ -25,6 +26,7 @@ services:
         h=$$(sha1sum package-lock.json | cut -c1-40)
         [ "$$(cat node_modules/.lock-hash 2>/dev/null)" = "$$h" ] && [ -d node_modules/vite ] || { npm ci --no-audit --no-fund && echo "$$h" > node_modules/.lock-hash; }
         npx vite build
+        node server/dbsync.mjs
         exec node server/index.mjs
     environment:
       HOST: 0.0.0.0

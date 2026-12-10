@@ -7,9 +7,9 @@
 // (pseudo + mot de passe, d'avant Eternaltwin), le site demande d'abord « nouveau joueur, ou ancien compte ? » (etwinChoice) :
 // l'ancien compte se relie avec son pseudo et son mot de passe, une dernière fois (etwinClaim), sinon un joueur est créé
 // (etwinNew). Le mot de passe ne connecte jamais au site : il prouve seulement qu'un ancien compte est à soi.
-// Configuration : variables KUBE_ETWIN_* (.env.example).
+// Configuration : variables ETERNALTWIN_* (écrites par Katal) ou KUBE_ETWIN_* (.env.example).
 import crypto from 'node:crypto';
-import { BASE, etwinCfg } from '../config.mjs';
+import { BASE, etwinCfg, etwinCallback } from '../config.mjs';
 import { Binary, HttpError } from '../core/context.mjs';
 import { jenc, int, str, bool, isObj, trim, mbLen, mbSubstr, time } from '../core/values.mjs';
 import { fail } from '../core/context.mjs';
@@ -91,7 +91,7 @@ async function flow(ctx) {
 		// link : bouton « Relier ma partie » (partie de visiteur de ce navigateur à relier à ce compte Eternaltwin)
 		s.set('etwin', { state, at: time(), back, link: bool(q.link) });
 		return redirect(E.uri + 'oauth/authorize?' + new URLSearchParams({
-			response_type: 'code', client_id: E.client, redirect_uri: E.callback, scope: 'base', state,
+			response_type: 'code', client_id: E.client, redirect_uri: etwinCallback(E, ctx.req), scope: 'base', state,
 		}));
 	}
 

@@ -5,8 +5,8 @@ import './core/errlog.mjs';   // en premier : il garde aussi les erreurs du dém
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { BASE, PORT, WSS_PORT, HOST } from './config.mjs';
-import { pool, migrate, Db } from './core/db.mjs';
+import { cfg, BASE, PORT, WSS_PORT, HOST } from './config.mjs';
+import { pool, migrate, schemaState, Db } from './core/db.mjs';
 import { grantConfigAdmins } from './game/admins.mjs';
 import { syncWorldFiles } from './game/world.mjs';
 import { autoSeedBeton } from './game/beton.mjs';
@@ -18,8 +18,19 @@ import { DIST } from './routes/site.mjs';
 
 process.on('unhandledRejection', e => console.error('Kube : erreur non traitée :', e?.stack || e));
 
+// schéma de la base : appliqué par « npm run db:sync » (dbsync.mjs), pas ici ; le serveur vérifie seulement qu'il est à jour.
+// KUBE_DB_AUTO_SYNC=true (tests locaux, compte qui a les droits) : appliqué ici, comme avant.
 try {
-	await migrate();
+	if (cfg('db_auto_sync', false)) await migrate();
+	const st = await schemaState();
+	if (st === 'missing' || st === 'old') {
+		console.error(st === 'missing'
+			? 'Kube : la base n\'a pas encore de schéma : lancez « npm run db:sync » (ou yarn db:sync) avant le serveur.'
+			: 'Kube : le schéma de la base n\'est pas à jour (schema.sql a changé) : lancez « npm run db:sync » (ou yarn db:sync).');
+		await pool.end().catch(() => { });
+		process.exit(1);
+	}
+	if (st === 'unknown') console.warn('Kube : table schema_sync illisible pour ce compte : schéma de la base supposé à jour.');
 } catch (e) {
 	console.error('Kube : base de données inaccessible ou schéma impossible à appliquer :', e?.message || e);
 	console.error('Vérifiez KUBE_DB_URL (ou KUBE_DB_HOST, KUBE_DB_NAME, KUBE_DB_USER, KUBE_DB_PASS) dans .env.');
@@ -83,7 +94,7 @@ startMaintenance();
 })();
 console.log(`Kube : http://${HOST}:${PORT}${BASE} (temps réel : ${wsServer ? `port ${WSS_PORT}` : wsPath})`);
 // pages construites par Vite (npm run build) : sans elles, l'API marche mais le site répond 404
-if (!fs.existsSync(path.join(DIST, 'index.html'))) console.warn('Kube : dist/ est vide : lancez « npm run build » (ou yarn build) pour construire les pages.');
+if (!fs.existsSync(path.join(DIST, 'index.html'))) console.warn('Kube : public/ est vide : lancez « npm run build » (ou yarn build) pour construire les pages.');
 
 // arrêt propre (mise à jour, redémarrage) : plus de nouvelles connexions, les requêtes en cours se terminent
 let stopping = false;

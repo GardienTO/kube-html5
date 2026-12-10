@@ -1,7 +1,7 @@
 # Titres « Nouveautés », « Messagerie », « Classement » et « Photos » dans le style exact des titres d'origine (h1_help.gif, h1_shop.gif, h1_zone.gif).
 # Les pixels viennent tous des images d'origine : chaque pixel du nouveau titre reprend la couleur du pixel d'origine dont le voisinage
 # (forme des lettres autour) est le plus proche. Les lettres manquantes (V, A, S, É, G, R, L, H, M, grands N, M, C, P) sont dessinées en masque, au même trait.
-# Usage, depuis kube-html5/ : python tools/items/titres_h1.py public/img/loc/fr public/img/loc/fr/h1_<nom>.png [nouveautes | messagerie | classement | photos | administration | test]
+# Usage, depuis kube-html5/ : python tools/items/titres_h1.py src/public/img/loc/fr src/public/img/loc/fr/h1_<nom>.png [nouveautes | messagerie | classement | photos | administration | test]
 import sys
 import numpy as np
 from PIL import Image
