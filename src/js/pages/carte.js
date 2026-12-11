@@ -244,6 +244,12 @@ if (requireRegistered()) {
 				// contour des zones louées : jaune, rose pour celles du joueur (un seul tracé par couleur)
 				const X = zx => Math.round(zx * zs + ox) + 0.5, Y = zy => Math.round(zy * zs + oy) + 0.5;
 				ctx.lineWidth = 2;
+				// zones publiques : cadre vert (leur couleur sur la carte), sur le bord de la zone comme les contours des zones louées ;
+				// tracé avant eux : un côté partagé avec une zone louée garde la couleur de la location
+				ctx.beginPath();
+				for (const z of START_ZONES) ctx.rect(X(z.zx), Y(z.zy), X(z.zx + 1) - X(z.zx), Y(z.zy + 1) - Y(z.zy));
+				ctx.strokeStyle = 'rgba(141,245,141,0.95)';
+				ctx.stroke();
 				if (showRent.checked) for (const [edges, color] of [[rentedEdges, 'rgba(255,210,63,0.85)'], [sleepEdges, 'rgba(255,140,30,0.95)'], [myEdges, 'rgba(255,79,216,0.9)']]) {
 					ctx.beginPath();
 					for (const [x1, y1, x2, y2] of edges) { ctx.moveTo(X(x1), Y(y1)); ctx.lineTo(X(x2), Y(y2)); }

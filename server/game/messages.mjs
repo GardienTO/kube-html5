@@ -4,6 +4,7 @@
 // Messages de l'administration (panneau admin, /msg) : discussion « admin », messages signés « Administration » ; le joueur
 // peut répondre, l'admin qui a écrit reçoit la réponse.
 import { fail } from '../core/context.mjs';
+import { lockPlayer } from './players.mjs';
 
 export const MSG_MAX_TO = 10;            // destinataires d'une nouvelle discussion
 export const MSG_NEW_HOUR = 10;          // nouvelles discussions par heure
@@ -28,9 +29,10 @@ export async function msgMember(ctx, me, id) {
 	return t;
 }
 
-// limites contre le spam (les admins n'en ont pas)
+// limites contre le spam (les admins n'en ont pas), sous le verrou du joueur : un envoi à la fois
 export async function msgLimits(ctx, me, newThread) {
 	if (me.is_admin) return;
+	await lockPlayer(ctx, me.id);
 	if (await ctx.db.val("SELECT 1 FROM msg_posts WHERE player_id = ? AND created_at > CURRENT_TIMESTAMP - INTERVAL '5' SECOND LIMIT 1", [me.id])) fail('Doucement ! Attendez quelques secondes avant d\'écrire à nouveau.', 429);
 	if (await ctx.db.val("SELECT COUNT(*) FROM msg_posts WHERE player_id = ? AND created_at > CURRENT_TIMESTAMP - INTERVAL '1' HOUR", [me.id]) >= MSG_POSTS_HOUR)
 		fail(`Limite atteinte : ${MSG_POSTS_HOUR} messages par heure. Réessayez plus tard.`, 429);

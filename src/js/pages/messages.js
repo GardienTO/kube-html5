@@ -3,7 +3,7 @@
 // message pour la modération. Adresses : messages, messages?page=2, messages?t=12, messages?ecrire=1&a=Pseudo, messages?bloques=1.
 // Serveur : server/controllers/messages.mjs (actions msg_*).
 import { siteChrome, requireRegistered, sitePopup, formatTools, bindFormatTools, net, api, userPage, siteReady, prefetch } from '../site.js';
-import { SMILEY_BAR, smileySrc, formatPost } from '../save.js';
+import { SMILEY_BAR, smileySrc, formatPost, previewPost } from '../save.js';
 import { esc } from '../text.js';
 import { notifApply, notifState, onNotif } from '../notifs.js';
 import { pseudoComplete } from '../pseudos.js';
@@ -28,7 +28,7 @@ const who = name => name === 'Administration' ? '<b class="admin">Administration
 const oops = e => sitePopup(`<p>${esc(e.message)}</p>`);
 const smileys = id => `<div class="smileybar">${SMILEY_BAR.map(([c, im]) => `<img src="${smileySrc(im)}" title="${esc(c)}" data-c="${esc(c)}" data-for="${id}" alt="">`).join('')}</div>`;
 function bindEditor(root) {
-	bindFormatTools(root);
+	bindFormatTools(root, v => previewPost(v, true, true));
 	root.querySelectorAll('.smileybar img').forEach(im => im.onclick = () => {
 		const t = document.getElementById(im.dataset.for), pos = t.selectionStart ?? t.value.length;
 		t.value = t.value.slice(0, pos) + im.dataset.c + t.value.slice(t.selectionEnd ?? pos);

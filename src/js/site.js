@@ -148,10 +148,10 @@ export function fileProtocolWarning(el) {
 	return true;
 }
 
-// boutons Gras / Italique au-dessus d'une zone de texte (codes **...** et //...//) ; games : bouton des petits jeux (dés...)
+// boutons de mise en forme sous une zone de texte (codes **...**, //...//, voir formatPost dans save.js) ; games : bouton des petits jeux (dés...)
 // rewards : bouton « Mes récompenses » (connecté seulement) : insère {r=clé} d'une récompense débloquée
 export function formatTools(id, games = false, rewards = true) {
-	return `<div class="formatbar"><a href="#" data-wrap="**" data-for="${id}" title="Gras : **texte**"><b>G</b></a><a href="#" data-wrap="//" data-for="${id}" title="Italique : //texte//"><i>I</i></a>${games
+	return `<div class="formatbar"><a href="#" data-wrap="**" data-for="${id}" title="Gras : **texte**"><b>G</b></a><a href="#" data-wrap="//" data-for="${id}" title="Italique : //texte//"><i>I</i></a><a href="#" data-wrap="__" data-for="${id}" title="Souligné : __texte__"><u>S</u></a><a href="#" data-wrap="~~" data-for="${id}" title="Barré : ~~texte~~"><s>B</s></a><a href="#" data-wrap="||" data-for="${id}" title="Spoiler, caché tant qu'on ne clique pas dessus : ||texte||"><span class="spico"></span></a><a href="#" data-quote data-for="${id}" title="Citation : > au début de la ligne">»</a>${games
 		? `<a href="#" class="gamesbtn" title="Jeux : dés, pile ou face, cartes..."><img src="img/forum/dices_alone.gif" alt="Jeux"></a><span class="gamesbar">${GAMES
 			.map(([c, im, l]) => `<img src="img/forum/${im}.png" title="${l} : ${c}" data-c="${c}" data-for="${id}" alt="">`).join('')}</span>` : ''}${rewards && net.logged
 		? `<a href="#" class="rewbtn" data-for="${id}" title="Mes récompenses : en montrer une dans le message"><img src="img/icons/play.gif" alt="Récompenses"></a><span class="rewbar"></span>` : ''}</div>`;
@@ -164,7 +164,36 @@ const insertAt = (t, c) => {
 	t.focus();
 	t.setSelectionRange(p + c.length, p + c.length);
 };
-export function bindFormatTools(root) {
+// preview(texte) -> HTML : aperçu du message, sous les smileys, pendant qu'on écrit (previewPost de save.js, mêmes options que le message
+// affiché dans la page)
+export function bindFormatTools(root, preview) {
+	if (preview) root.querySelectorAll('.formatbar').forEach(bar => {
+		const t = document.getElementById(bar.querySelector('[data-for]').dataset.for);
+		if (t.dataset.preview) return;   // déjà fait (message en cours de modification plus haut dans la page)
+		t.dataset.preview = 1;
+		const box = document.createElement('div');
+		box.className = 'fpreview';
+		box.innerHTML = '<b>Aperçu</b><div></div>';
+		const show = () => {
+			const v = t.value.trim();
+			box.hidden = !v;
+			if (box._v !== v) box.lastChild.innerHTML = v ? preview(box._v = v) : (box._v = '');
+		};
+		show();
+		(bar.parentNode.querySelector('.smileybar') || bar).after(box);
+		for (const ev of ['input', 'change']) t.addEventListener(ev, show);
+		bar.parentNode.addEventListener('click', show);   // boutons et smileys : ils écrivent dans le champ sans évènement « input »
+	});
+	root.querySelectorAll('.formatbar [data-quote]').forEach(a => a.onclick = e => {
+		e.preventDefault();
+		const t = document.getElementById(a.dataset.for), v = t.value, s = t.selectionStart ?? v.length, en = t.selectionEnd ?? s;
+		// les lignes entières de la sélection
+		const from = s ? v.lastIndexOf('\n', s - 1) + 1 : 0, to = v.indexOf('\n', en) < 0 ? v.length : v.indexOf('\n', en);
+		const q = (v.slice(from, to) || 'texte').replace(/^/gm, '> ');
+		t.value = v.slice(0, from) + q + v.slice(to);
+		t.focus();
+		t.setSelectionRange(from === to ? from + 2 : from + q.length, from + q.length);
+	});
 	root.querySelectorAll('.formatbar .rewbtn').forEach(a => a.onclick = e => {
 		e.preventDefault();
 		const bar = a.nextElementSibling;

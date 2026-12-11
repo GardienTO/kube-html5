@@ -3,7 +3,7 @@
 // la photo, puis les commentaires (ici avec des « J'aime » en plus). Un visiteur sans compte la voit aussi (lien partagé), sans
 // pouvoir aimer, commenter ni modifier.
 import { siteChrome, requireRegistered, isRegistered, loadWallet, sitePopup, formatTools, bindFormatTools, net, userPage, siteReady, prefetch } from '../site.js';
-import { SMILEY_BAR, smileySrc, formatPost } from '../save.js';
+import { SMILEY_BAR, smileySrc, formatPost, previewPost } from '../save.js';
 import { getPhoto, likePhoto, commentPhoto, uncommentPhoto, renamePhoto, deletePhoto } from '../photos.js';
 import { esc } from '../text.js';
 const id = +new URLSearchParams(location.search).get('id');
@@ -62,7 +62,7 @@ if (visitor || requireRegistered()) {
 			e.preventDefault();
 			upd(likePhoto(id, me));
 		};
-		bindFormatTools(box);
+		bindFormatTools(box, v => previewPost(v, false, true));
 		box.querySelectorAll('.smileybar img').forEach(im => im.onclick = () => {
 			const t = document.getElementById('ctext');
 			const pos = t.selectionStart ?? t.value.length;

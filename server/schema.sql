@@ -243,7 +243,8 @@ CREATE TABLE IF NOT EXISTS forum_posts (
 ALTER TABLE forum_posts
 	ADD COLUMN IF NOT EXISTS hidden SMALLINT NOT NULL DEFAULT 0,
 	ADD COLUMN IF NOT EXISTS edited_at TIMESTAMP(0) NULL,   -- dernière modification par son auteur
-	ADD COLUMN IF NOT EXISTS created_at TIMESTAMP(0) NOT NULL DEFAULT (now() AT TIME ZONE 'utc');
+	ADD COLUMN IF NOT EXISTS created_at TIMESTAMP(0) NOT NULL DEFAULT (now() AT TIME ZONE 'utc'),
+	ADD COLUMN IF NOT EXISTS as_mod SMALLINT NOT NULL DEFAULT 0;   -- écrit par un admin au nom de « Modération » (player_id : l'admin)
 CREATE INDEX IF NOT EXISTS forum_posts_thread ON forum_posts (thread_id, id);
 CREATE INDEX IF NOT EXISTS forum_posts_player ON forum_posts (player_id, created_at);
 

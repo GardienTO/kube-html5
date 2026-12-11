@@ -2,12 +2,12 @@
 // Forum de Kube, refait d'après les pages Muxxu archivées (muxxu.com/forum/14124, /forum/thread/…) :
 // liste des sujets (table.nicetable) et sujets (ul.msg). En ligne sur le serveur, sinon dans ce navigateur.
 import { siteChrome, isRegistered, loadWallet, sitePopup, formatTools, bindFormatTools, net, api, userPage, siteReady, prefetch } from '../site.js';
-import { loadState, SMILEY_BAR, smileySrc, formatPost, hasRolls } from '../save.js';
-import { esc, fmtPts } from '../text.js';
+import { loadState, SMILEY_BAR, smileySrc, formatPost, previewPost, hasRolls } from '../save.js';
+import { esc, fmtPts, pagesNav } from '../text.js';
 import { pseudoComplete } from '../pseudos.js';
 const q = new URLSearchParams(location.search);
 if (q.has('t')) prefetch('forum_thread', { id: +q.get('t') });
-else if (!q.has('new')) prefetch('forum_list');
+else if (!q.has('new')) prefetch('forum_list', +q.get('p') > 1 ? { page: +q.get('p') } : {});
 // compte à jour (site.js) ; les requêtes de la page sont déjà parties
 await siteReady;
 siteChrome({ active: 'forums' });
@@ -100,42 +100,63 @@ const head = extra => `<div class="headforum">
 
 const smileyBar = id => formatTools(id, true) + `<div class="smileybar">${SMILEY_BAR
 	.map(([c, im]) => `<img src="${smileySrc(im)}" title="${esc(c)}" data-c="${esc(c)}" data-for="${id}" alt="">`).join('')}</div>`;
-const bindSmileys = () => bindFormatTools(root) || root.querySelectorAll('.smileybar img').forEach(im => im.onclick = () => {
+// mentions : pseudos connus du sujet (aperçu)
+const bindSmileys = mentions => bindFormatTools(root, v => withMentions(previewPost(v, true, true, true), mentions)) || root.querySelectorAll('.smileybar img').forEach(im => im.onclick = () => {
 	const t = document.getElementById(im.dataset.for);
 	const p = t.selectionStart ?? t.value.length;
 	t.value = t.value.slice(0, p) + im.dataset.c + t.value.slice(p);
 	t.focus();
 });
 // @pseudo dans un message : lien vers la page du joueur (seulement les joueurs qui existent : mentions vient du serveur), en
-// jaune pour soi ; le reste du HTML (balises, attributs) n'est pas touché
+// jaune pour soi ; le reste du HTML (balises, attributs) n'est pas touché, ni le texte d'un lien (une adresse avec un @)
 const MENTION_RE = /(^|[^\p{L}\p{N}_@-])@([A-Za-z0-9À-ÖØ-öø-ÿ_-]{3,20})/gu;
-const withMentions = (html, known) => !known ? html : html.split(/(<[^>]*>)/).map((s, i) => i % 2 ? s : s.replace(MENTION_RE, (m, b, n) => {
-	const p = known[n.toLowerCase()];
-	return p ? `${b}<a class="mention${p === me ? ' me' : ''}" href="${userPage(p)}">@${esc(p)}</a>` : m;
-})).join('');
+const withMentions = (html, known) => {
+	if (!known) return html;
+	let inLink = false;
+	return html.split(/(<[^>]*>)/).map((s, i) => {
+		if (i % 2) { if (/^<a[\s>]/i.test(s)) inLink = true; else if (/^<\/a>/i.test(s)) inLink = false; return s; }
+		return inLink ? s : s.replace(MENTION_RE, (m, b, n) => {
+			const p = known[n.toLowerCase()];
+			return p ? `${b}<a class="mention${p === me ? ' me' : ''}" href="${userPage(p)}">@${esc(p)}</a>` : m;
+		});
+	}).join('');
+};
 
 // ------------------------------------------------------------------ données : serveur en ligne, navigateur en solo
 const isAdmin = net.online && !!loadWallet().admin;
-const RULES = { id: -1, sticky: true, title: 'Règles générales du forum', author: 'Modération', posts: [{ id: 0, author: 'Modération', date: 0, text: RULES_TEXT }] };
-const FAQ_T = { id: -2, sticky: true, faq: true, title: 'FAQ du jeu', author: 'Modération', posts: [{ id: 0, author: 'Modération', date: 0, text: FAQ }] };
+const RULES = { id: -1, sticky: true, title: 'Règles générales du forum', author: 'Modération', mod: true, posts: [{ id: 0, author: 'Modération', mod: true, date: 0, text: RULES_TEXT }] };
+const FAQ_T = { id: -2, sticky: true, faq: true, title: 'FAQ du jeu', author: 'Modération', mod: true, posts: [{ id: 0, author: 'Modération', mod: true, date: 0, text: FAQ }] };
+// message (ou sujet) de la modération : règles, FAQ, et messages écrits par un admin avec « Écrire en tant que Modération »
+// (en solo, les règles enregistrées dans le navigateur n'ont pas le drapeau : on les reconnaît à leur auteur)
+const isMod = p => !!p.mod || (!net.online && p.author === 'Modération');
+// case des admins sous la zone de texte : le message part au nom de « Modération » (étoile dorée, ni pseudo ni points)
+const modBox = () => isAdmin ? `<tr><th></th><td><label class="fasmod"><input type="checkbox" id="fmod"><img src="img/muxxu/forum/mode.gif" alt=""> Écrire en tant que Modération</label></td></tr>` : '';
+const modChecked = () => !!document.getElementById('fmod')?.checked;
 const data = net.online ? {
 	faqId: -2,
-	async list() { const r = await api('forum_list'); return [{ ...RULES, replies: 0, last: { author: 'Modération', date: 0 } }, ...r.threads]; },
+	// une page de la liste (LIST_PAGE sujets, découpés par le serveur) ; les règles en tête de la première
+	async list(page) {
+		const r = await api('forum_list', page > 1 ? { page } : {}), pg = r.page || 1;
+		return { page: pg, pages: r.pages || 1, unread: r.unreadThreads ?? r.threads.filter(t => t.unread).length,
+			rows: pg > 1 ? r.threads : [{ ...RULES, replies: 0, last: { author: 'Modération', date: 0 } }, ...r.threads] };
+	},
 	async get(id) {
 		if (id === -1) return RULES;
 		if (id === -2) return FAQ_T;
 		try { const r = await api('forum_thread', { id }); return { ...r.thread, posts: r.posts, mentions: r.mentions }; } catch (e) { return null; }
 	},
-	reply: (id, text) => api('forum_reply', { id, text }),
-	create: (title, text) => api('forum_new', { title, text }).then(r => r.id),
+	reply: (id, text, mod) => api('forum_reply', { id, text, ...(mod ? { mod: 1 } : {}) }),
+	create: (title, text, mod) => api('forum_new', { title, text, ...(mod ? { mod: 1 } : {}) }).then(r => r.id),
 	del: (id, post) => api('forum_delete', { id: post.id }),
 	edit: (id, post, text, title) => api('forum_edit', { id: post.id, text, title }),
 } : {
 	get faqId() { return load().threads.find(t => t.faq).id; },
-	async list() {
-		return load().threads.filter(t => !t.faq).map(t => ({ id: t.id, title: t.title, author: t.author, sticky: t.sticky, replies: t.posts.length - 1,
+	async list(page) {
+		const all = load().threads.filter(t => !t.faq).map(t => ({ id: t.id, title: t.title, author: t.author, sticky: t.sticky, replies: t.posts.length - 1,
 			last: { author: t.posts.at(-1).author, date: t.posts.at(-1).date } }))
 			.sort((a, b) => (b.sticky - a.sticky) || (b.last.date - a.last.date));
+		const pages = Math.max(1, Math.ceil(all.length / LIST_PAGE)), pg = Math.min(Math.max(1, page || 1), pages);
+		return { page: pg, pages, unread: 0, rows: all.slice((pg - 1) * LIST_PAGE, pg * LIST_PAGE) };
 	},
 	async get(id) { const t = load().threads.find(x => x.id === id); return t && { ...t, posts: t.posts.map((p, i) => ({ ...p, id: i })) }; },
 	async reply(id, text) { const f = load(); f.threads.find(x => x.id === id).posts.push({ author: me, date: Date.now(), text }); save(f); },
@@ -159,16 +180,21 @@ const data = net.online ? {
 	},
 };
 
-// liste des sujets
-async function list() {
-	let rows;
-	try { rows = await data.list(); } catch (e) { root.innerHTML = head() + `<p class="text">${esc(e.message)}</p>`; return; }
-	const unread = rows.filter(t => t.unread).length;
+// liste des sujets : LIST_PAGE par page (comme le serveur, FORUM_PAGE de server/controllers/forum.mjs et api/index.php),
+// les épinglés puis les plus récemment actifs ; « N sujets avec du nouveau » compte toutes les pages
+const LIST_PAGE = 30;
+async function list(page = 1) {
+	let r;
+	try { r = await data.list(page); } catch (e) { root.innerHTML = head() + `<p class="text">${esc(e.message)}</p>`; return; }
+	const { rows, unread, page: pg, pages } = r;
+	{ const u = new URL(location.href); if (pg > 1) u.searchParams.set('p', pg); else u.searchParams.delete('p'); history.replaceState(null, '', u.pathname + u.search); }
+	const nav = pagesNav(pg, pages, p => p > 1 ? `forums?p=${p}` : 'forums');
 	root.innerHTML = head() + `
 	<ul class="menuforum">
 		${me ? `<li class="veryright"><a href="forums?new" class="buttongreen"><img src="img/muxxu/basic/fwrite.gif" alt=""> Nouveau sujet</a></li>` : guestNote()}
 		${unread ? `<li class="freadall">${unread} sujet${unread > 1 ? 's' : ''} avec du nouveau · <a href="#" id="readall">Tout marquer comme lu</a></li>` : ''}
 	</ul><div class="clear"></div>
+	${nav}
 	<table class="nicetable">
 		<thead><tr><th class="forummainth"><span>Sujet</span></th><th class="forummesth"><span>Rép.</span></th>
 			<th class="forumauthorth"><span>Auteur</span></th><th class="forumdateth"><span>Dernier message</span></th></tr></thead>
@@ -176,52 +202,63 @@ async function list() {
 		${rows.map(t => `<tr class="${t.sticky ? 'sticky' : t.unread === undefined ? 'treaded_false' : t.unread ? 'treaded_false unread' : 'treaded_true'}" data-t="${t.id}"${t.unread ? ' data-new="1"' : ''}>
 				<td class="title">${t.sticky ? '<img src="img/icons/locked.gif" alt=""> ' : ''}<a class="title" href="forums?t=${t.id}${t.unread ? '#new' : ''}"> ${esc(t.title)}</a></td>
 				<td class="msgcount">${t.replies}${t.unread ? ` <span class="fnew" title="${t.unread} message${t.unread > 1 ? 's' : ''} que vous n'avez pas encore lu${t.unread > 1 ? 's' : ''}">+${t.unread}</span>` : ''}</td>
-				<td class="user">${t.author === 'Modération' ? esc(t.author) : `<a href="${userPage(t.author)}">${esc(t.author)}</a>`}</td>
+				<td class="user">${isMod(t) ? esc(t.author) : `<a href="${userPage(t.author)}">${esc(t.author)}</a>`}</td>
 				<td class="date">${esc(t.last.author)}${t.last.date ? ', ' + when(t.last.date) : ''}</td></tr>`).join('')}
 		</tbody>
-	</table>`;
+	</table>
+	${nav}`;
+	root.querySelectorAll('a.fpg').forEach(a => a.onclick = e => { e.preventDefault(); list(+a.dataset.p).then(() => window.scrollTo(0, 0)); });
 	root.querySelectorAll('tr[data-t]').forEach(tr => tr.onclick = () => { location.href = 'forums?t=' + tr.dataset.t + (tr.dataset.new ? '#new' : ''); });
 	const ra = document.getElementById('readall');
-	if (ra) ra.onclick = e => { e.preventDefault(); api('forum_read_all').then(() => list(), err => sitePopup(`<p>${esc(err.message)}</p>`)); };
+	if (ra) ra.onclick = e => { e.preventDefault(); api('forum_read_all').then(() => list(pg), err => sitePopup(`<p>${esc(err.message)}</p>`)); };
 }
 
 // un sujet
-// pages d'un sujet : 20 messages par page, liste comme sur Prizee : « Page 1, 2, 3, ..., 22, 23, 24, Suivante »
-// (les 3 premières, les 3 dernières et les voisines de la page en cours ; la page en cours en gras)
+// pages d'un sujet : 20 messages par page (liens : pagesNav de text.js)
 const PER_PAGE = 20;
-const pager = (id, pg, n) => {
-	if (n < 2) return '';
-	const link = (p, l, nav) => `<a class="fpg${nav ? ' nav' : ''}" href="forums?t=${id}&p=${p}" data-p="${p}">${l}</a>`;
-	const keep = p => p <= 3 || p > n - 3 || Math.abs(p - pg) <= 1;
-	const out = [];
-	if (pg > 1) out.push(link(pg - 1, 'Précédente', 1));
-	for (let p = 1; p <= n; p++) {
-		if (keep(p)) out.push(p === pg ? `<b>${p}</b>` : link(p, p));
-		else if (out[out.length - 1] !== '...') out.push('...');
-	}
-	if (pg < n) out.push(link(pg + 1, 'Suivante', 1));
-	return `<div class="fpages">Page ${out.join(', ')}</div>`;
-};
+// page la plus loin lue de chaque sujet (dans ce navigateur, pour ce compte) : en revenant sur un sujet, on y retourne.
+// { sujet: [page, id du dernier message de cette page, 1 si cette page était la fin du sujet, date] } ; 300 sujets au plus
+const PAGES_KEY = 'kube.forum.pages.' + (me || '');
+const readPages = () => { try { return JSON.parse(localStorage.getItem(PAGES_KEY)) || {}; } catch (e) { return {}; } };
+function notePage(id, pg, lastId, end) {
+	const all = readPages();
+	if (all[id] && all[id][0] > pg) return;   // seulement la page la plus loin (revenir en arrière ne compte pas)
+	all[id] = [pg, lastId, end ? 1 : 0, Date.now()];
+	const ids = Object.keys(all);
+	if (ids.length > 300) ids.sort((a, b) => all[a][3] - all[b][3]).slice(0, ids.length - 300).forEach(k => delete all[k]);
+	try { localStorage.setItem(PAGES_KEY, JSON.stringify(all)); } catch (e) { }
+}
+const pager = (id, pg, n) => pagesNav(pg, n, p => `forums?t=${id}&p=${p}`);
 // page : numéro voulu (1 = première), 0 = celle du premier message nouveau (arrivée par #new), -1 = la dernière
 async function thread(id, page = +q.get('p') || 0) {
 	const t = await data.get(id);
 	if (!t) { root.innerHTML = head() + '<p class="text">Ce sujet n\'existe pas (ou plus).</p>'; return; }
 	const s = loadState();
 	const second = p => p.points !== undefined ? fmtPts(p.points) : '';   // points de récompenses (1 point pour 10 jetons d'une récompense obtenue), staff compris
-	// staff : étoile devant le pseudo, comme sur Muxxu (img/design/forum/admin.gif, alt « admin »)
-	const star = p => p.author === 'Modération' || p.admin ? '<img class="staff" src="img/muxxu/forum/admin.gif" alt="admin" title="Admin"> ' : '';
-	const builtin = net.online ? id < 0 : !!(t.faq || (t.sticky && t.author === 'Modération'));
+	// staff : étoile devant le pseudo, comme sur Muxxu (img/design/forum/) : dorée pour la modération (mode.gif, celle des
+	// modérateurs de Muxxu), rouge pour un admin (admin.gif)
+	const star = p => isMod(p) ? '<img class="staff" src="img/muxxu/forum/mode.gif" alt="moderator" title="Modération"> '
+		: p.admin ? '<img class="staff" src="img/muxxu/forum/admin.gif" alt="admin" title="Admin"> ' : '';
+	// pseudo : lien vers sa page ; « Modération » n'a pas de page (un admin voit au survol qui a écrit le message)
+	const who = p => isMod(p) ? `<a class="user"${p.by ? ` title="Écrit par ${esc(p.by)}"` : ''}>${esc(p.author)}</a>` : `<a class="user" href="${userPage(p.author)}">${esc(p.author)}</a>`;
+	const builtin = net.online ? id < 0 : !!(t.faq || (t.sticky && isMod(t)));
 	const canDel = p => !builtin && ((p.author === me && !hasRolls(p.text)) || isAdmin) && (!t.sticky || isAdmin);
 	const canReply = me && !builtin && (!t.sticky || isAdmin);
 	// messages des autres pas encore lus (en ligne : readUpTo vient du serveur, qui note le sujet comme lu)
-	const isNew = p => t.readUpTo !== undefined && p.id > t.readUpTo && p.author !== me;
+	const isNew = p => t.readUpTo !== undefined && p.id > t.readUpTo && p.author !== me && !p.mine;
 	const firstNew = t.posts.findIndex(isNew);
 	const nPages = Math.max(1, Math.ceil(t.posts.length / PER_PAGE));
 	// arrivé par une notification de mention (?m=message) : la page de ce message
 	const target = page === 0 && q.has('m') ? t.posts.findIndex(p => p.id === +q.get('m')) : -1;
+	// retour sur un sujet déjà lu (ni page demandée, ni mention) : la page la plus loin lue ; s'il avait lu jusqu'au bout, la page
+	// du premier message arrivé depuis (la suivante quand sa dernière page était pleine)
+	const back = page === 0 && target < 0 && !builtin ? readPages()[id] : null;
+	const after = back && back[2] ? t.posts.findIndex(p => p.id > back[1]) : -1;
+	const backPg = back ? Math.min(after >= 0 ? Math.floor(after / PER_PAGE) + 1 : back[0], nPages) : 0;
 	const pg = page > 0 ? Math.min(page, nPages) : page < 0 ? nPages : target >= 0 ? Math.floor(target / PER_PAGE) + 1
-		: location.hash === '#new' && firstNew > 0 ? Math.floor(firstNew / PER_PAGE) + 1 : 1;
+		: backPg || (location.hash === '#new' && firstNew > 0 ? Math.floor(firstNew / PER_PAGE) + 1 : 1);
 	const from = (pg - 1) * PER_PAGE, shown = t.posts.slice(from, from + PER_PAGE);
+	if (!builtin && shown.length) notePage(id, pg, shown[shown.length - 1].id, from + shown.length >= t.posts.length);
 	{ const u = new URL(location.href); u.searchParams.delete('m'); if (pg > 1) u.searchParams.set('p', pg); else u.searchParams.delete('p'); history.replaceState(null, '', u.pathname + u.search + u.hash); }
 	root.innerHTML = head(esc(t.title)) + `
 	<ul class="menuforum">
@@ -231,18 +268,18 @@ async function thread(id, page = +q.get('p') || 0) {
 	${pager(id, pg, nPages)}
 	<ul class="msg">${shown.map((p, j) => { const i = from + j; return `${i === firstNew && i > 0 ? '<li class="fnewsep" id="new"><span>Nouveaux messages</span></li>' : ''}<li class="${i % 2 ? 'even' : ''}${isNew(p) ? ' newpost' : ''}${i === target ? ' ftarget' : ''}" id="fp${i}"><div class="msgcont"><div class="separator">
 		<div class="header">
-			<div class="avatar40"><div class="corneravatar40"></div><img src="${p.author === 'Modération' ? 'favicon.ico' : p.avatar ? esc(p.avatar) : 'img/muxxu/basic/avatar.gif'}" alt=""></div>
-			<div class="writername"><div class="links"><p>${star(p)}<a class="user" href="${userPage(p.author)}">${esc(p.author)}</a></p></div>
+			<div class="avatar40"><div class="corneravatar40"></div><img src="${isMod(p) ? 'favicon.ico' : p.avatar ? esc(p.avatar) : 'img/muxxu/basic/avatar.gif'}" alt=""></div>
+			<div class="writername"><div class="links"><p>${star(p)}${who(p)}</p></div>
 				<p class="second">${second(p)}</p></div>
 			<p class="date">${p.date ? longDate(p.date) : ''}${p.edited ? ` <span class="edited" title="Modifié le ${longDate(p.edited)}">(modifié)</span>` : ''}${canDel(p) ? `<br><span class="postacts"><a href="#" data-edit="${i}">modifier</a> · <a href="#" data-del="${i}">effacer</a></span>` : ''}</p>
 		</div>
-		<div class="contentforum" id="post${i}">${withMentions(formatPost(p.text, true), t.mentions).replace(/ici : aide\b/g, 'ici : <a href="aide">aide</a>')}</div>
+		<div class="contentforum" id="post${i}">${withMentions(formatPost(p.text, true, true, true), t.mentions).replace(/ici : aide\b/g, 'ici : <a href="aide">aide</a>')}</div>
 		<div class="clear"></div>
 	</div></div></li>`; }).join('')}</ul>
 	${pager(id, pg, nPages)}
 	${canReply ? `<a id="reply"></a><table class="maininfo forumreply"><tr><th>Votre réponse</th><td><textarea id="ftext" maxlength="2000"></textarea>${smileyBar('ftext')}</td></tr>
-		<tr><th></th><td><a href="#" class="buttongreen" id="fsend">Envoyer</a></td></tr></table>` : ''}`;
-	bindSmileys();
+		${modBox()}<tr><th></th><td><a href="#" class="buttongreen" id="fsend">Envoyer</a></td></tr></table>` : ''}`;
+	bindSmileys(t.mentions);
 	pseudoComplete(document.getElementById('ftext'), 'mention');   // @ puis Tab : complète le pseudo
 	if (target >= 0) document.getElementById('fp' + target)?.scrollIntoView({ block: 'center' });
 	root.querySelectorAll('a.fpg').forEach(a => a.onclick = e => { e.preventDefault(); thread(id, +a.dataset.p).then(() => window.scrollTo(0, 0)); });
@@ -266,7 +303,7 @@ async function thread(id, page = +q.get('p') || 0) {
 		box.innerHTML = `${i === 0 ? `<p><input class="field" id="etitle${i}" maxlength="60" style="width:400px" value="${esc(t.title)}"></p>` : ''}
 			<textarea id="etext${i}" maxlength="2000" style="width:100%;height:120px">${esc(p.text)}</textarea>${smileyBar('etext' + i)}
 			<p><a href="#" class="buttongreen" data-save style="display:inline-block;width:84px;min-width:0;padding:0;background-size:auto;vertical-align:middle">Enregistrer</a> <a href="#" data-cancel style="margin-left:12px">Annuler</a></p>`;
-		bindSmileys();
+		bindSmileys(t.mentions);
 		pseudoComplete(document.getElementById('etext' + i), 'mention');
 		box.querySelector('[data-cancel]').onclick = ev => { ev.preventDefault(); thread(id, pg); };
 		box.querySelector('[data-save]').onclick = ev => {
@@ -283,7 +320,7 @@ async function thread(id, page = +q.get('p') || 0) {
 		const text = document.getElementById('ftext').value.trim();
 		if (!text || busy) return;
 		busy = true;
-		data.reply(id, text).then(() => thread(id, -1)).then(() => window.scrollTo(0, document.body.scrollHeight),
+		data.reply(id, text, modChecked()).then(() => thread(id, -1)).then(() => window.scrollTo(0, document.body.scrollHeight),
 			err => { busy = false; sitePopup(`<p>${esc(err.message)}</p>`); });
 	};
 }
@@ -294,7 +331,7 @@ function newThread() {
 	root.innerHTML = head('Nouveau sujet') + `
 	<table class="maininfo forumreply"><tr><th>Titre</th><td><input class="field" id="ftitle" maxlength="60" style="width:400px"></td></tr>
 		<tr><th>Message</th><td><textarea id="ftext" maxlength="2000"></textarea>${smileyBar('ftext')}</td></tr>
-		<tr><th></th><td><a href="#" class="buttongreen" id="fsend">Envoyer</a> <a href="forums" style="margin-left:100px">Annuler</a></td></tr></table>`;
+		${modBox()}<tr><th></th><td><a href="#" class="buttongreen" id="fsend">Envoyer</a> <a href="forums" style="margin-left:100px">Annuler</a></td></tr></table>`;
 	bindSmileys();
 	pseudoComplete(document.getElementById('ftext'), 'mention');
 	let busy = false;
@@ -304,10 +341,10 @@ function newThread() {
 		if (!title || !text) { sitePopup('<p>Il faut un titre et un message.</p>'); return; }
 		if (busy) return;
 		busy = true;
-		data.create(title, text).then(id => { location.href = 'forums?t=' + id; }, err => { busy = false; sitePopup(`<p>${esc(err.message)}</p>`); });
+		data.create(title, text, modChecked()).then(id => { location.href = 'forums?t=' + id; }, err => { busy = false; sitePopup(`<p>${esc(err.message)}</p>`); });
 	};
 }
 
 if (q.has('t')) thread(+q.get('t'));
 else if (q.has('new')) newThread();
-else list();
+else list(+q.get('p') || 1);

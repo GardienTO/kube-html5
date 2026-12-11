@@ -51,7 +51,8 @@ export async function playerPage(ctx) {
 // Plusieurs catégories, sans récompense : chacun peut briller quelque part. Joueurs inscrits seulement (ni visiteurs, ni bannis,
 // ni administrateurs : leur jeu n'est pas compté par le serveur). Liste complète gardée 5 minutes en mémoire par catégorie : une
 // lecture de la table players toutes les 5 minutes au plus, quel que soit le nombre de visites.
-const NUM = "CASE WHEN state LIKE '{%' THEN COALESCE((state::jsonb #>> '{stats,distance}')::float, 0) ELSE 0 END";
+// sauvegarde illisible pour la base (caractère nul, moitié d'émoji : retirés depuis, voir jencDb) : 0, sans faire échouer le classement
+const NUM = "CASE WHEN state LIKE '{%' AND state !~ '\\\\u(0000|d[89a-f])' THEN COALESCE((state::jsonb #>> '{stats,distance}')::float, 0) ELSE 0 END";
 const RANKS = {
 	placed: 'kubes_placed', taken: 'kubes_taken',
 	points: null,   // points de récompenses : comptés ici (rewardPoints), pas en SQL
@@ -61,7 +62,7 @@ const RANKS = {
 	likes: `(SELECT COUNT(DISTINCT (l.photo_id, COALESCE(l.ip, 'p' || l.player_id))) FROM photo_likes l JOIN photos ph ON ph.id = l.photo_id
 		WHERE ph.player_id = players.id AND ph.hidden = 0 AND l.player_id <> players.id AND l.counted = 1)`,
 };
-const RANK_TTL = 5 * 60000, RANK_TOP = 50;
+const RANK_TTL = 5 * 60000, RANK_PAGE = 50;   // joueurs par page
 const rankCache = new Map();   // catégorie -> { at, list: [{ id, pseudo, avatar, n, rank }] }
 
 async function rankList(ctx, cat) {
@@ -89,7 +90,11 @@ export async function ranking(ctx) {
 	const cat = ctx.str('cat', 20);
 	if (!Object.hasOwn(RANKS, cat)) fail('Classement inconnu.');
 	const [c, me] = await Promise.all([rankList(ctx, cat), meOf(ctx)]);
-	const mine = me ? c.list.find(r => r.id === me.id) : null;
+	const idx = me ? c.list.findIndex(r => r.id === me.id) : -1;
 	const out = r => ({ pseudo: r.pseudo, avatar: r.avatar, n: r.n, rank: r.rank, me: !!me && r.id === me.id });
-	return { cat, total: c.list.length, at: c.at, list: c.list.slice(0, RANK_TOP).map(out), me: mine ? out(mine) : null };
+	// pages de RANK_PAGE joueurs ; sans page demandée : celle du joueur connecté (la première s'il n'est pas classé)
+	const pages = Math.max(1, Math.ceil(c.list.length / RANK_PAGE)), mePage = idx >= 0 ? Math.floor(idx / RANK_PAGE) + 1 : 0;
+	const page = Math.min(Math.max(1, ctx.int('page') || mePage || 1), pages);
+	return { cat, total: c.list.length, at: c.at, page, pages, list: c.list.slice((page - 1) * RANK_PAGE, page * RANK_PAGE).map(out),
+		me: idx >= 0 ? { ...out(c.list[idx]), page: mePage } : null };
 }

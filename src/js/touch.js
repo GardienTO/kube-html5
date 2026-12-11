@@ -64,7 +64,7 @@ export function touchLayout(root) {
 export class TouchControls {
 	constructor(game, layout) {
 		this.game = game;
-		this.x = 0; this.y = 0;          // stick, de -1 à 1 : x vers la droite, y vers l'avant
+		this.x = 0; this.y = 0;          // stick, de -1 à 1 : x vers la droite, y vers l'avant (en diagonale à fond : 1 et 1)
 		this.run = false; this.slow = false;
 		const el = this.el = document.createElement('div');
 		el.className = 'tc';
@@ -73,17 +73,18 @@ export class TouchControls {
 			<div class="tc-tools">${bt('menu', 'Menu et options', ICONS.menu)}${document.fullscreenEnabled || !installed() ? bt('full', 'Plein écran', ICONS.full) : ''}${bt('chat', 'Chat', ICONS.chat)}${
 				bt('photo', 'Prendre une photo', ICONS.photo)}${bt('watch', 'Changer l\'heure du monde', ICONS.watch)}${bt('undo', 'Annuler le dernier kube', ICONS.undo)}</div>
 			<div class="tc-stick"><div class="tc-base"><i></i></div></div>
-			<div class="tc-acts">${bt('slow', 'Marcher sans tomber', 'Marcher', 'txt')}${bt('run', 'Courir', 'Courir', 'txt')}${bt('down', 'Descendre', ICONS.down)}${bt('jump', 'Sauter', ICONS.up, 'big')}</div>`;
+			<div class="tc-acts">${bt('slow', 'Marcher sans tomber', 'Marcher', 'txt')}${bt('run', 'Courir', 'Courir', 'txt')}${bt('auto', 'Marche auto', 'Auto', 'txt')}${bt('down', 'Descendre', ICONS.down)}${bt('jump', 'Sauter', ICONS.up, 'big')}</div>`;
 		game.root.append(el);
 		this.b = Object.fromEntries([...el.querySelectorAll('[data-b]')].map(b => [b.dataset.b, b]));
 		const tap = (id, fn) => { if (this.b[id]) onTap(this.b[id], fn); };
 		tap('menu', () => { this.reset(); layout.open(true); });
 		tap('full', () => { if (document.fullscreenEnabled) game.toggleFullScreen(); else this.installHelp(); });
 		// focus tout de suite, dans le geste : sinon l'iPhone n'ouvre pas le clavier
-		tap('chat', () => { if (game.chat.isOpen) game.chat.close(); else if (game.ready) { this.reset(); game.chat.open(); game.chat.input.focus(); } });
+		tap('chat', () => { if (game.chat.isOpen) game.chat.close(); else if (game.ready) { this.reset(true); game.chat.open(); game.chat.input.focus(); } });
 		tap('photo', () => game.takePhoto());
 		tap('watch', () => game.toggled.add('KeyL'));
 		tap('undo', () => game.toggled.add('KeyU'));
+		tap('auto', () => game.toggled.add('KeyX'));
 		tap('run', () => { this.run = !this.run; this.slow = false; });
 		tap('slow', () => { this.slow = !this.slow; this.run = false; });
 		// sauter / monter, descendre : comme les touches Espace et C, tant que le doigt reste posé
@@ -119,7 +120,9 @@ export class TouchControls {
 			const dx = e.clientX - cx, dy = e.clientY - cy, d = Math.hypot(dx, dy) || 1, r = Math.min(d, R);
 			knob.style.transform = `translate(${dx / d * r}px, ${dy / d * r}px)`;
 			const f = Math.max(0, Math.min(1, (r / R - DEAD) / (0.85 - DEAD)));
-			this.x = dx / d * f; this.y = -dy / d * f;
+			// les deux directions s'additionnent comme deux touches du clavier : on va plus vite en diagonale (jusqu'à racine de 2)
+			const m = Math.max(Math.abs(dx), Math.abs(dy)) || 1;
+			this.x = dx / m * f; this.y = -dy / m * f;
 		};
 		const end = () => { id = null; this.x = this.y = 0; knob.style.transform = base.style.transform = ''; base.classList.remove('on'); };
 		this.endStick = end;
@@ -139,19 +142,21 @@ export class TouchControls {
 		for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(ev, e => { if (e.pointerId === id) end(); });
 	}
 
-	// tout relâcher (menu ouvert, application en arrière-plan) : le joueur ne continue pas à marcher seul
-	reset() { this.endStick(); this.game.keys.clear(); }
+	// tout relâcher (menu ouvert, application en arrière-plan) : le joueur ne continue pas à marcher seul ; keepAuto (chat ouvert) :
+	// la marche auto continue, comme sur ordinateur
+	reset(keepAuto = false) { this.endStick(); this.game.keys.clear(); if (!keepAuto) this.game.autoWalk = false; }
 
 	// boutons visibles selon l'équipement ; appelée à chaque image, n'écrit dans la page que si quelque chose change
 	update() {
 		const g = this.game, it = g.state.items;
 		if (!it.baskets) this.run = false;
 		const show = { chat: !!g.chat, photo: !!it.camera, watch: g.hasWatch(), undo: !!g.lastBlock, run: !!it.baskets && !g.flying, slow: !g.flying, down: g.flying };
-		const key = JSON.stringify(show) + this.run + this.slow;
+		const key = JSON.stringify(show) + this.run + this.slow + !!g.autoWalk;
 		if (key === this._key) return;
 		this._key = key;
 		for (const k in show) this.b[k].hidden = !show[k];
 		this.b.run.classList.toggle('on', this.run);
 		this.b.slow.classList.toggle('on', this.slow);
+		this.b.auto.classList.toggle('on', !!g.autoWalk);
 	}
 }

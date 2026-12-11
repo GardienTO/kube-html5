@@ -22,6 +22,7 @@ const DEF_AZ = -0.15;
 const HOLD_DELAY = 450, HOLD_EVERY = 220;
 const SWIM_MAX_DIST = 32;
 const SWIM_SUIT_MULT = 2;       // « nager deux fois plus loin »
+const AFK_MS = 5 * 60 * 1000;   // sans toucher à rien pendant 5 min : AFK, le temps de jeu ne compte plus
 const FPS = 40;                 // les constantes d'origine sont exprimées par image, à 40 images/s
 const WALK_SPEED = 0.15 * FPS, SWIM_SPEED = WALK_SPEED * 0.3;   // marche et nage sans équipement, en kubes par seconde
 
@@ -168,6 +169,7 @@ export class Game {
 			// 3 nuit) | 4 si Mode HD ; envoyé seulement s'il change, et une fois par minute
 			const g = 8 | ((this.renderer.fx || 0) & 3) | (this.renderer.hd ? 4 : 0);
 			if (g !== this._gfxSent || (this._gfxN = (this._gfxN || 0) + 1) >= 30) { extra.g = g; this._gfxSent = g; this._gfxN = 0; }
+			if (this.idle()) extra.idle = 1;   // AFK : le serveur ne compte plus le temps de jeu
 			if (this.tpDest) { extra.tp = this.tpDest; extra.tpn = this.tpCount || 1; this.tpDest = null; this.tpCount = 0; }   // téléport(s) pris depuis le dernier envoi
 			return extra;
 		};
@@ -417,6 +419,9 @@ export class Game {
 	}
 
 	// [id, pseudo, x, y, z, angle] : nouvelles cibles ; les personnages y glissent en douceur (voir stepOthers)
+	// AFK : plus aucune entrée depuis AFK_MS (avant l'installation des écoutes : jamais)
+	idle() { return performance.now() - this.lastInput >= AFK_MS; }
+
 	updateOthers(list) {
 		const seen = new Set(), now = performance.now();
 		for (const [id, pseudo, x, y, z, a, , , admin] of list) {
@@ -919,6 +924,10 @@ export class Game {
 		const c = this.canvas;
 		const gameKeys = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab', 'AltLeft', 'AltRight']);
 		const MOVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyZ', 'KeyQ', 'KeyC']);
+		// AFK : dernière touche, clic, mouvement de souris ou d'un doigt (temps de jeu compté seulement en dessous de AFK_MS)
+		this.lastInput = performance.now();
+		for (const ev of ['keydown', 'pointerdown', 'pointermove', 'wheel', 'touchstart'])
+			window.addEventListener(ev, () => { this.lastInput = performance.now(); }, { capture: true, passive: true });
 		window.addEventListener('keydown', e => {
 			if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
 			if (e.code === 'KeyT' && this.chat && this.ready && !e.ctrlKey && !e.altKey && !e.metaKey) {
@@ -1273,6 +1282,9 @@ export class Game {
 
 	// le Coffre se transforme sur place en un kube tiré au sort
 	openChest(x, y, z) {
+		// ouvrir un Coffre n'est jamais une annulation : s'il vient d'être posé, U ne défait plus sa pose (le serveur l'oublie aussi)
+		const lb = this.lastBlock;
+		if (lb && lb.x === x && lb.y === y && lb.z === z) this.lastBlock = null;
 		// en ligne, c'est le serveur qui tire le kube (réponse « loot ») : le Coffre reste fermé jusque-là (pas de kube
 		// au hasard aussitôt remplacé par celui du serveur).
 		if (net.logged) {
@@ -1499,7 +1511,7 @@ export class Game {
 		}
 		// touche U : le dernier kube reste annulable tant qu'on reste à portée (l'original l'oubliait au moindre pas, même en
 		// montant sur sa propre colonne). Distance au sol seulement : un ascenseur ou un ressort fait monter bien plus haut sans
-		// qu'on s'éloigne. Le serveur l'accepte d'où que l'on soit, pendant 60 secondes.
+		// qu'on s'éloigne. Le serveur vérifie la même distance (UNDO_REACH, server/game/constants.mjs), pendant 60 secondes.
 		const lb = this.lastBlock;
 		if (lb && Math.hypot(lb.x + 0.5 - this.px, lb.y + 0.5 - this.py) > 8) this.lastBlock = null;
 		const foots = [0, Math.PI * 2 / 3, -Math.PI * 2 / 3].map(da => ({
@@ -1780,7 +1792,8 @@ export class Game {
 		const tmod = Math.min(10, dtSec * FPS);
 		const st = this.state;
 		if (!this.freeMode) { st.fly = st.infinite = st.infiniteAir = st.noCeiling = this.vanish = false; st.walkSpeed = 1; }
-		st.stats.playTime += dtSec;   // temps de jeu (onglet visible seulement : le navigateur arrête les images sinon)
+		// temps de jeu : onglet visible seulement (le navigateur arrête les images sinon), et pas quand le joueur ne touche plus à rien
+		if (!this.idle()) st.stats.playTime += dtSec;
 
 		// minuit : en ligne, la partie continue avec l'énergie de la veille (et sans Eau Vital) ; la nouvelle journée commence en
 		// relançant le jeu, avec le choix du point de départ
@@ -1810,12 +1823,13 @@ export class Game {
 				if (dragging) strafe -= 0.15; else this.angle -= 0.04 * tmod;
 				move = true;
 			}
-			// marche auto : X avance tout seul jusqu'au prochain appui sur X ou sur « reculer »
+			// marche auto : X (tactile : bouton Auto) avance tout seul jusqu'au prochain appui, ou jusqu'à ce qu'on recule
 			if (this.isToggled('KeyX')) {
 				this.autoWalk = !this.autoWalk;
-				this.ui.notice(this.autoWalk ? 'Marche auto : X ou flèche du bas pour vous arrêter.' : 'Marche auto arrêtée.');
+				this.ui.notice(!this.autoWalk ? 'Marche auto arrêtée.' : this.touchMode ? 'Marche auto : touchez Auto ou tirez le stick vers vous pour vous arrêter.'
+					: 'Marche auto : X ou flèche du bas pour vous arrêter.');
 			}
-			if (this.autoWalk && this.isDown('ArrowDown', 'KeyS', 'Numpad2')) this.autoWalk = false;
+			if (this.autoWalk && (this.isDown('ArrowDown', 'KeyS', 'Numpad2') || (this.touch && this.touch.y < -0.5))) this.autoWalk = false;
 			if (this.autoWalk || this.isDown('ArrowUp', 'KeyW', 'KeyZ', 'Numpad8')) {
 				speed += 0.15;
 				move = true;
@@ -1828,7 +1842,7 @@ export class Game {
 			}
 			// stick tactile : avancer / reculer et se décaler, la vitesse suit l'inclinaison (le doigt sur la vue, lui, fait tourner)
 			if (this.touch && (this.touch.x || this.touch.y)) {
-				speed += 0.15 * this.touch.y; strafe += 0.15 * this.touch.x;
+				speed = Math.min(0.15, speed + 0.15 * this.touch.y); strafe += 0.15 * this.touch.x;   // pas deux fois plus vite avec la marche auto
 				move = true;
 			}
 			// descendre : Maj ou C (comme Minecraft) ; plus Ctrl, qui gardé enfoncé avec les touches de déplacement déclenchait les

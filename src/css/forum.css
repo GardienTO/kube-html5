@@ -75,7 +75,7 @@ a.buttongreen:hover, li.buttongreen:hover, input.buttongreen:hover { background 
 .forum ul.msg .msgcont .header { width : 160px; float : left; position : relative; border-bottom-left-radius : 5px; -moz-border-radius-bottomleft : 5px; -webkit-border-bottom-left-radius : 5px; border-top-left-radius : 5px; -moz-border-radius-topleft : 5px; -webkit-border-top-left-radius : 5px; }
 .forum ul.msg .msgcont .header .avatar40 { margin-left : 7px; margin-top : 5px; }
 .forum ul.msg .msgcont .header .writername { margin-left : 52px; width : 80px; padding-top : 3px; height : 35px; }
-.forum ul.msg .msgcont .header .writername p { margin : 0px; padding : 0px; width : 140px; }
+.forum ul.msg .msgcont .header .writername p { margin : 0px; padding : 0px; width : 108px; white-space : nowrap; }   /* 140 px d'origine : dépassait de 32 px sur le message (colonne de 160 px, nom à 52 px), et sélectionner le début d'un message prenait les points et la date */
 .forum ul.msg .msgcont .header .writername p.second { font-size : 8pt; font-weight : normal; margin-top : 22px; padding-left : 2px; }   /* points : sous la première lettre du pseudo (sous l'étoile pour le staff) */
 .forum ul.msg .msgcont .header .customtitle { width : 120px; margin-top : 1px; margin-left : 10px; font-size : 7pt; }
 .forum ul.msg .msgcont .header .links { width : 95px; height : 18px; position : absolute; border : 1px solid transparent; }

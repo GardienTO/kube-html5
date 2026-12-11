@@ -44,7 +44,8 @@ export function ago(t) {
 const q = t => `<q>${esc(t)}</q>`;
 const who = it => {
 	const a = it.actors || [];
-	const first = `<a href="joueur?u=${encodeURIComponent(a[0] || '')}">${esc(a[0] || '?')}</a>`;
+	const first = it.mod ? `<b>${esc(a[0])}</b>`   // « Modération » (message d'un admin au nom de la modération) : pas de page
+		: `<a href="joueur?u=${encodeURIComponent(a[0] || '')}">${esc(a[0] || '?')}</a>`;
 	return a.length > 1 ? `${first} et <b>${a.length - 1} ${a.length > 2 ? 'autres' : 'autre'}</b>` : first;
 };
 // texte d'une notification (HTML) et lien où elle mène

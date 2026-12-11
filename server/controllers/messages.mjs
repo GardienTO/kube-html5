@@ -3,7 +3,7 @@
 import { fail } from '../core/context.mjs';
 import { int, vals, ts } from '../core/values.mjs';
 import { needMember, avatarUrl } from '../game/players.mjs';
-import { rewardCodes, rollGames } from '../game/jeux.mjs';
+import { rewardCodes, rollGames, excerpt } from '../game/jeux.mjs';
 import { msgMember, msgLimits, msgPost, msgCreate, blockedBy, MSG_MAX_TO, MSG_LEN } from '../game/messages.mjs';
 import { notifCount } from '../game/notifs.mjs';
 
@@ -13,9 +13,6 @@ async function membersOf(ctx, t, me) {
 	const rows = await ctx.db.all('SELECT p.id, p.pseudo FROM msg_members m JOIN players p ON p.id = m.player_id WHERE m.thread_id = ? ORDER BY p.pseudo', [t.id]);
 	return rows.filter(r => r.id !== me.id).map(r => t.admin && r.id === t.created_by ? 'Administration' : r.pseudo);
 }
-
-// début d'un message, sans les codes de mise en forme
-const preview = s => { const t = String(s).replace(/\{r=[^}]*\}|\*\*|\/\//g, '').replace(/\s+/g, ' ').trim(); return t.length > 70 ? t.slice(0, 70) + '…' : t; };
 
 // boîte de réception : 20 discussions par page, la plus récente d'abord
 export async function msgList(ctx) {
@@ -31,7 +28,7 @@ export async function msgList(ctx) {
 		id: t.id, subject: t.subject, admin: !!t.admin, with: await membersOf(ctx, t, me), posts: t.posts, date: ts(t.last_at),
 		unread: t.last_post_id > t.last_read && t.last_author !== me.id,
 		last: t.last_admin ? 'Administration' : t.last_author === me.id ? null : t.last_pseudo,
-		preview: t.last_hidden ? null : preview(t.last_text),   // début du dernier message (aperçu sous l'enveloppe)
+		preview: t.last_hidden ? null : excerpt(t.last_text, 70),   // début du dernier message (aperçu sous l'enveloppe)
 	});
 	return { threads, total, per, nf: await notifCount(ctx, me) };
 }

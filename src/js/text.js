@@ -16,3 +16,19 @@ export const kubeColor = (color, name) => {
 };
 // points de récompenses : « 1.494 pts »
 export const fmtPts = n => `${String(n).replace(/\B(?=(\d{3})+$)/g, '.')} pts`;
+// liens de pages comme sur Prizee : « Page Précédente, 1, 2, 3, ..., 22, 23, 24, Suivante » (les 3 premières, les 3 dernières et
+// les voisines de la page en cours ; la page en cours en gras) ; href(p) : adresse de la page p. Rien quand il n'y a qu'une page.
+// Forum (sujets, liste des sujets) et classement.
+export function pagesNav(pg, n, href, cls = 'fpages') {
+	if (n < 2) return '';
+	const link = (p, l, nav) => `<a class="fpg${nav ? ' nav' : ''}" href="${href(p)}" data-p="${p}">${l}</a>`;
+	const keep = p => p <= 3 || p > n - 3 || Math.abs(p - pg) <= 1;
+	const out = [];
+	if (pg > 1) out.push(link(pg - 1, 'Précédente', 1));
+	for (let p = 1; p <= n; p++) {
+		if (keep(p)) out.push(p === pg ? `<b>${p}</b>` : link(p, p));
+		else if (out[out.length - 1] !== '...') out.push('...');
+	}
+	if (pg < n) out.push(link(pg + 1, 'Suivante', 1));
+	return `<div class="${cls}">Page ${out.join(', ')}</div>`;
+}

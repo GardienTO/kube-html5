@@ -327,6 +327,11 @@ img.heart { width: 11px; height: 11px; vertical-align: -1px; }
 .forum ul.msg li.fnewsep span { position: relative; top: -9px; padding: 0 10px; background: #fff; color: #e8342a; font-size: 8pt; font-weight: bold; font-variant: small-caps; letter-spacing: 1px; }
 .forum ul.msg li.newpost .msgcont { box-shadow: inset 4px 0 0 #f0b400; }   /* liste des sujets : auteur (les liens sont blancs par défaut) */
 .forum ul.msg .msgcont .header .links img.staff { vertical-align: baseline; }   /* étoile du staff (11 px) : de la ligne de base au haut des majuscules du pseudo */
+.forum ul.msg .msgcont .header .links a.user:not([href]) { cursor: default; }   /* « Modération » : pas de page de joueur */
+/* admins : case « Écrire en tant que Modération » sous la zone de texte */
+.forum .fasmod { font-size: 9pt; color: #4a5a6a; cursor: pointer; user-select: none; }
+.forum .fasmod input { margin: 0 5px 0 0; vertical-align: -2px; }
+.forum .fasmod img { margin-right: 2px; vertical-align: baseline; }
 .forum ul.msg .msgcont .header .date a { color: #6ca6c9; }
 .forum ul.msg .msgcont .header .date .postacts { white-space: nowrap; }
 .forum a.buttongreen { width: auto; min-width: 84px; padding: 0 10px; white-space: nowrap; background-size: 100% 28px; box-sizing: border-box; }
@@ -351,7 +356,27 @@ ul.gallery li p.by a { color: #fff; font-weight: bold; }
 .formatbar { margin: 3px 0; }
 .formatbar a { display: inline-block; width: 22px; height: 20px; line-height: 20px; text-align: center; margin-right: 3px; background: #eff4f9; border: 1px solid #91c1e4; border-radius: 3px; color: #0b376e; text-decoration: none; font-family: Georgia, serif; }
 .formatbar a:hover { background: #dfeaf2; }
-.contentforum .posttitle, td.msg .posttitle { display: block; font-variant: small-caps; font-size: 12pt; font-weight: bold; color: #2d89c5; border-bottom: 1px solid #91c1e4; margin: 8px 0 2px; }
+.forum ul.msg .msgcont .contentforum .formatbar a { text-decoration: none; }   /* message qu'on modifie : ce ne sont pas des liens */
+.formatbar .spico { display: inline-block; width: 12px; height: 9px; border-radius: 2px; background: #0b376e; }
+/* aperçu du message pendant qu'on écrit (bindFormatTools, site.js) */
+.fpreview { box-sizing: border-box; max-width: 568px; max-height: 260px; overflow: auto; margin: 8px 0 4px; padding: 5px 8px 7px; border: 1px dashed #91c1e4; border-radius: 3px;
+	background: #f8fbfe; color: #333; text-align: left; line-height: 14pt; overflow-wrap: anywhere; }
+.fpreview[hidden] { display: none; }
+.mailer .fpreview { max-width: 640px; }
+.contentforum .fpreview { max-width: none; }   /* message qu'on modifie : toute la largeur, comme le message */
+.fpreview > b { display: block; margin-bottom: 2px; color: #2d89c5; font-size: 8pt; font-variant: small-caps; letter-spacing: 1px; }
+.forum .fpreview strong, .mailer .fpreview strong { color: #798a00; }
+.forum .fpreview img, .mailer .fpreview img { vertical-align: -17%; }
+/* citation (« > » en début de ligne) et spoiler (||texte||, un clic le montre : save.js) */
+.quote { display: block; margin: 3px 0; padding: 2px 8px; border-left: 3px solid #91c1e4; background: rgba(145, 193, 228, .18); font-style: italic; }
+.spoil { border-radius: 3px; padding: 0 3px; background: rgba(68, 82, 111, .15); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.spoil:not(.on) { background: #44526f; color: transparent !important; text-shadow: none; cursor: pointer; user-select: none; -webkit-user-select: none; }
+.spoil:not(.on):hover { background: #5a6a8c; }
+.spoil:not(.on) * { visibility: hidden; }
+.game .chat-line .spoil.on { background: rgba(255, 255, 255, .18); }
+.game .chat-line .spoil:not(.on) { background: #8ea3c4; }
+.game .chat-line .quote { display: inline; margin: 0; padding: 0 5px; border-left: 2px solid #9fd8ff; background: rgba(159, 216, 255, .15); }
+.contentforum .posttitle, td.msg .posttitle, .fpreview .posttitle { display: block; font-variant: small-caps; font-size: 12pt; font-weight: bold; color: #2d89c5; border-bottom: 1px solid #91c1e4; margin: 8px 0 2px; }
 /* notification de récompense (en haut au milieu) */
 .rewardToast { position: fixed; top: -90px; left: 50%; transform: translateX(-50%); z-index: 1000; display: flex; align-items: center; gap: 10px;
 	background: #44526f url('/img/box3bg.jpg') no-repeat top left; border: 2px solid #0b376e; border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.45);
@@ -717,6 +742,12 @@ table.plsheet td.info3 a.button { margin: 0 0 8px 0; }
 .siteAnnounce a { color: #5a4400; text-decoration: none; font-weight: bold; font-size: 13pt; line-height: 1; }
 /* classement : mêmes cadres et couleurs que la fiche d'un joueur (mapage) */
 .rksub { font-size: 9pt; margin: 4px 15px 10px; }
+/* classement : pages (50 joueurs par page), comme celles du forum (pagesNav de text.js), dans le bleu foncé du tableau */
+.rkpages { text-align: right; margin: 4px 2px 6px; font-size: 9pt; color: #0b376e; }
+.rkpages b { color: #000; background: rgba(255,255,255,.45); padding: 0 4px; border-radius: 2px; }
+.rkpages a.fpg { color: #0b376e; font-weight: bold; text-decoration: underline; }
+.rkpages a.fpg:hover { text-decoration: none; }
+.rkpages a.fpg.nav { font-weight: normal; }
 .rkcats { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px; margin: 10px 15px 14px; }
 .rkcats a { display: flex; align-items: center; gap: 6px; background: #9693bf; border: 1px solid #454a6b; padding: 2px 6px;
 	font-size: 9pt; color: #fff; text-decoration: none; }
@@ -864,6 +895,9 @@ ul.pseudoComplete li.hint { cursor: default; font-size: 7pt; color: #999; paddin
 .forum ul.msg .msgcont .contentforum a.mention:hover { text-decoration: underline; }
 .forum ul.msg .msgcont .contentforum a.mention.me { background: #fff3a8; color: #7a5a00; padding: 0 2px; border-radius: 2px; }
 .forum ul.msg li.ftarget .msgcont { box-shadow: 0 0 0 2px #e8c93a; }
+/* forum : adresses web écrites dans un message (formatPost, links) ; pas en petites capitales : la casse compte dans une adresse,
+   et une très longue adresse passe à la ligne au lieu de déborder */
+.forum ul.msg .msgcont .contentforum a.flink { font-variant: normal; overflow-wrap: anywhere; }
 
 /* page Nouveautés : un cadre par patchnote ; celui ouvert depuis une notification est mis en avant */
 .patchnote { background: #fff8; border: 1px solid #b9c3d6; border-radius: 8px; padding: 8px 12px; margin: 0 0 12px; }

@@ -438,28 +438,78 @@ export const GAMES = [
 	['{lettre}', 'lta', 'Lettre au hasard'], ['{consonne}', 'ltc', 'Consonne au hasard'], ['{voyelle}', 'ltv', 'Voyelle au hasard'],
 	['{pfc}', 'rps', 'Pierre, papier, ciseaux'], ['{pf}', 'coin', 'Pile ou face'], ['{carte}', 'card', 'Carte au hasard'],
 ];
-const GAME_RE = /\{(d(?:4|6|8|10|12|20|100)|lettre|consonne|voyelle|pfc|pf|carte)=([0-9A-Za-zÀ-ÿŒœ ]{1,20})\}/g;
+const GAME_RE = /\{(d(?:4|6|8|10|12|20|100)|lettre|consonne|voyelle|pfc|pf|carte)=([0-9A-Za-zÀ-ÿŒœ ?]{1,20})\}/g;   // « ? » : pas encore tiré (aperçu)
 // message avec des tirages : son auteur ne peut ni le modifier ni l'effacer (le serveur refuse aussi)
 export const hasRolls = text => new RegExp(GAME_RE.source).test(String(text || ''));
 const gameOf = k => GAMES.find(g => g[0] === `{${k}}`);
 
-// mise en forme des messages (forums, commentaires) : ## titre, **gras**, //italique//, smileys, retours à la ligne ;
+// mise en forme des messages (forums, commentaires) : ## titre, **gras**, //italique//, ~~barré~~, __souligné__, ||spoiler||,
+// « > » en début de ligne : citation, smileys, retours à la ligne ;
 // games : les tirages des petits jeux (forums seulement)
 // récompenses débloquées montrées dans un message : {r=chests:500} -> son icône, son nom au survol. Le serveur retire le code
 // si l'auteur ne l'a pas (server/game/jeux.mjs rewardCodes).
 export const REWARD_RE = /\{r=([a-zA-Z]+:\d+)\}/g;
-export function formatPost(text, games = false, rewards = games) {
+// links : adresses web (http://, https://, www.) en liens cliquables, ouverts dans un nouvel onglet (forum)
+export function formatPost(text, games = false, rewards = games, links = false) {
+	text = String(text).replace(/[\u0001-\u0003]/g, '');   // repères utilisés ci-dessous
 	// codes de récompense mis de côté avant les smileys (« :5 »...), remis en image après
 	const rw = [];
-	if (rewards) text = String(text).replace(REWARD_RE, (m, k) => { const r = REWARDS.find(x => x.k === k); if (!r) return ''; rw.push(r); return `\u0001${rw.length - 1}\u0001`; });
-	else text = String(text).replace(/\u0001/g, '');
+	if (rewards) text = text.replace(REWARD_RE, (m, k) => { const r = REWARDS.find(x => x.k === k); if (!r) return ''; rw.push(r); return `\u0001${rw.length - 1}\u0001`; });
+	// adresses aussi mises de côté : elles contiennent souvent des codes de smiley (« :p », « :D », « :) ») ou un « // »
+	const lk = [];
+	if (links) text = text.replace(URL_RE, (m, b, u) => {
+		const [url, tail] = urlEnd(u), href = /^www\./i.test(url) ? 'https://' + url : url;
+		try { const x = new URL(href); if (!/^https?:$/.test(x.protocol) || !x.hostname.includes('.')) return m; } catch { return m; }
+		lk.push([href, url]);
+		return `${b}\u0002${lk.length - 1}\u0002${tail}`;
+	});
 	let h = withSmileys(text).replace(/\u0001(\d+)\u0001/g, (m, i) => `<img src="${rw[i].icon}" class="freward" title="${esc(rw[i].label)}" alt="">`);
 	if (games) h = h.replace(GAME_RE, (m, k, v) => `<span class="fgame" style="background-image:url(img/forum/${gameOf(k)[1]}.png)" title="${gameOf(k)[2]}">${v}</span>`);
+	// spoilers et citations : leur contenu est mis en forme à part, puis remis à la fin. Un **gras** ouvert dehors et fermé dedans ne
+	// peut donc pas couper un spoiler en deux (et en montrer la moitié)
+	const held = [], hold = html => `\u0003${held.push(html) - 1}\u0003`;
+	const marks = (t, deep = 0) => {
+		t = t.replace(/\|\|([\s\S]+?)\|\|/g, (m, x) => hold(`<span class="spoil" role="button" tabindex="0" title="Spoiler : cliquez pour le lire">${marks(x, deep)}</span>`));
+		// trois citations l'une dans l'autre au plus ; l'espace après « > » est obligatoire (« >_< » n'est pas une citation)
+		if (deep < 3) t = t.replace(/^&gt; .*(?:\n&gt;(?: .*)?$)*\n?/gm, m => hold(`<span class="quote">${marks(m.trimEnd().replace(/^&gt; ?/gm, ''), deep + 1)}</span>`));
+		return t.replace(/^## (.+)\n?/gm, '<span class="posttitle">$1</span>')
+			.replace(/\*\*([\s\S]+?)\*\*/g, '<strong>$1</strong>')
+			.replace(/(^|[^:])\/\/([\s\S]+?)\/\//gm, '$1<em>$2</em>')
+			// ni « ~~~~~~ » ni « ______ » (traits de séparation), ni les « __ » d'un pseudo ou d'un mot
+			.replace(/(^|[^~])~~(?=[^\s~])([\s\S]*?[^\s~])~~(?!~)/g, '$1<s>$2</s>')
+			.replace(/(^|[^\p{L}\p{N}_@])__(?=[^\s_])([\s\S]*?[^\s_])__(?![\p{L}\p{N}_])/gu, '$1<u>$2</u>')
+			.replace(/\n/g, '<br>');
+	};
+	h = marks(h);
+	while (h.includes('\u0003')) h = h.replace(/\u0003(\d+)\u0003/g, (m, i) => held[i]);
 	return h
-		.replace(/^## (.+)\n?/gm, '<span class="posttitle">$1</span>')
-		.replace(/\*\*([\s\S]+?)\*\*/g, '<strong>$1</strong>')
-		.replace(/(^|[^:])\/\/([\s\S]+?)\/\//gm, '$1<em>$2</em>')
-		.replace(/\n/g, '<br>');
+		.replace(/\u0002(\d+)\u0002/g, (m, i) => { const [href, url] = lk[i], cut = url.length > 70;   // très longue : le début et la fin
+			return `<a class="flink" href="${esc(href)}" target="_blank" rel="noopener nofollow ugc"${cut ? ` title="${esc(href)}"` : ''}>${esc(cut ? url.slice(0, 50) + '…' + url.slice(-15) : url)}</a>`; });
+}
+// aperçu d'un message pas encore envoyé : comme formatPost ; les jeux ({d6}, ou un résultat écrit à la main, que le serveur
+// tire à nouveau) montrent « ? »
+const ROLL_RE = new RegExp(GAME_RE.source.replace(/=.*$/, '(?:=[^{}\\n]{0,20})?\\}'), 'g');
+export const previewPost = (text, games = false, rewards = games, links = false) =>
+	formatPost(games ? String(text).trim().replace(ROLL_RE, '{$1=?}') : String(text).trim(), games, rewards, links);
+// spoiler : un clic (ou Entrée) le montre
+if (typeof document !== 'undefined') {
+	const reveal = e => { const s = e.target.closest?.('.spoil:not(.on)'); if (s) { s.classList.add('on'); s.removeAttribute('title'); } };
+	document.addEventListener('click', reveal);
+	document.addEventListener('keydown', e => { if (e.key === 'Enter') reveal(e); });
+}
+// une adresse : précédée d'un blanc ou d'une ponctuation (pas collée à un mot, ni à un @pseudo ; « //https://…// » : en italique),
+// jusqu'au prochain blanc
+const URL_RE = /(^|[^\p{L}\p{N}_@-]|(?<![\p{L}\p{N}_])__)((?:https?:\/\/|www\.)[^\s<>"{}|\u0001\u0002]+)/giu;
+// la ponctuation qui suit une adresse n'en fait pas partie (« voir https://… . », « (https://…) », « **https://…** », « //…// »)
+function urlEnd(u) {
+	let tail = '';
+	const n = (s, c) => s.split(c).length - 1;
+	for (;;) {
+		if (/(\/\/|~~|__)$/.test(u)) { tail = u.slice(-2) + tail; u = u.slice(0, -2); continue; }
+		const c = u.slice(-1);
+		if (/[.,;:!?'’»*\]]/.test(c) || (c === ')' && n(u, '(') < n(u, ')'))) { tail = c + tail; u = u.slice(0, -1); } else break;
+	}
+	return [u, tail];
 }
 
 // remplace les codes par les images (une seule passe, les codes les plus longs d'abord), le reste est échappé

@@ -11,6 +11,7 @@
 // Chaque joueur choisit lesquelles il reçoit (players.notif_prefs) ; « game » : rappel pendant qu'il joue (bandeau et panneau).
 import { jdec, jenc, isObj, ts, tsSec, time, ymdhis } from '../core/values.mjs';
 import { msgCount } from './messages.mjs';
+import { excerpt } from './jeux.mjs';
 
 // aperçu d'un patchnote dans la liste des notifications : le nombre de lignes « - » de chaque section (Nouveautés, Changements, Corrections)
 export function patchSections(body) {
@@ -69,16 +70,20 @@ export async function unnotifyComment(ctx, commentId) {
 // @pseudo d'un message (en minuscules, 10 au plus) : après un espace, une ponctuation ou en début de ligne (pas dans une adresse e-mail)
 export const mentionNames = text => [...new Set([...String(text ?? '').matchAll(/(?:^|[^\p{L}\p{N}_@-])@([A-Za-z0-9À-ÖØ-öø-ÿ_-]{3,20})/gu)].map(m => m[1].toLowerCase()))].slice(0, 10);
 // mentions d'un message du forum : une notification par joueur mentionné (une seule par message, même s'il est modifié),
-// pas soi-même, ni un joueur qui a bloqué l'auteur
+// pas soi-même, ni un joueur qui a bloqué l'auteur. 10 joueurs au plus par message, modifications comprises (sinon on prévenait tout
+// le monde en changeant les pseudos d'un même message)
+const MENTIONS_MAX = 10;
 export async function notifyMentions(ctx, postId, actorId, text) {
 	const names = mentionNames(text);
 	if (!names.length) return;
+	const left = MENTIONS_MAX - Number(await ctx.db.val("SELECT COUNT(*) FROM notifs WHERE kind = 'mention' AND ref = ?", [postId]));
+	if (left <= 0) return;
 	await ctx.db.q(`INSERT INTO notifs (player_id, kind, actor_id, ref)
 		SELECT p.id, 'mention', CAST(? AS INTEGER), CAST(? AS INTEGER) FROM players p WHERE p.is_guest = 0 AND p.banned = 0 AND p.id <> ?
 			AND LOWER(p.pseudo) IN (${names.map(() => '?').join(', ')})
 			AND NOT EXISTS (SELECT 1 FROM notifs n WHERE n.player_id = p.id AND n.kind = 'mention' AND n.ref = ?)
-			AND NOT EXISTS (SELECT 1 FROM msg_blocks b WHERE b.player_id = p.id AND b.blocked_id = ?)`,
-		[actorId, postId, actorId, ...names, postId, actorId]);
+			AND NOT EXISTS (SELECT 1 FROM msg_blocks b WHERE b.player_id = p.id AND b.blocked_id = ?) LIMIT ?`,
+		[actorId, postId, actorId, ...names, postId, actorId, left]);
 }
 // photo ouverte : ses notifications sont lues
 export async function notifSeenPhoto(ctx, me, photoId) {
@@ -101,7 +106,7 @@ export async function notifList(ctx, me, { unreadOnly = false, limit = 30 } = {}
 	await rentCheck(ctx, me);
 	const prefs = notifPrefs(me);
 	const rows = await ctx.db.all(`SELECT n.id, n.kind, n.photo_id, n.ref, n.zx, n.zy, n.seen, n.created_at, n.actor_id, a.pseudo AS actor, a.banned,
-			ph.title, ph.hidden AS ph_hidden, c.text, c.hidden AS c_hidden, fp.text AS fp_text, fp.thread_id, ft.title AS ft_title,
+			ph.title, ph.hidden AS ph_hidden, c.text, c.hidden AS c_hidden, fp.text AS fp_text, fp.thread_id, fp.as_mod AS fp_mod, ft.title AS ft_title,
 			CASE WHEN fp.hidden = 1 OR ft.hidden = 1 THEN 1 ELSE 0 END AS fp_hidden, pn.title AS pn_title, pn.body AS pn_body
 		FROM notifs n LEFT JOIN players a ON a.id = n.actor_id LEFT JOIN photos ph ON ph.id = n.photo_id
 			LEFT JOIN photo_comments c ON c.id = n.ref AND n.kind IN ('comment', 'follow')
@@ -125,12 +130,12 @@ export async function notifList(ctx, me, { unreadOnly = false, limit = 30 } = {}
 		const it = { ids: [r.id], kind: r.kind, unread: !r.seen, date: ts(r.created_at) };
 		if (r.actor_id !== null) it.actors = [r.actor];
 		if (r.photo_id !== null) Object.assign(it, { photo: r.photo_id, title: r.title, thumb: `uploads/photos/${r.photo_id}_t.jpg` });
-		if (r.text !== null && r.text !== undefined) it.text = r.text.length > 80 ? r.text.slice(0, 80) + '…' : r.text;
+		if (r.text !== null && r.text !== undefined) it.text = excerpt(r.text, 80);
 		if (r.kind === 'rent') Object.assign(it, { zx: r.zx, zy: r.zy, until: r.ref * 1000 });
 		if (r.kind === 'patch') Object.assign(it, { patch: r.ref, title: r.pn_title, secs: patchSections(r.pn_body) });
 		if (r.kind === 'mention') {
-			const t = r.fp_text.replace(/\{r=[^}]*\}|\*\*|\/\//g, '').replace(/\{\w+=([^}]*)\}/g, '$1').replace(/\s+/g, ' ').trim();
-			Object.assign(it, { thread: r.thread_id, post: r.ref, title: r.ft_title, text: t.length > 80 ? t.slice(0, 80) + '…' : t });
+			Object.assign(it, { thread: r.thread_id, post: r.ref, title: r.ft_title, text: excerpt(r.fp_text.replace(/\{(?!r=)\w+=([^}]*)\}/g, '$1'), 80) });
+			if (Number(r.fp_mod) === 1) Object.assign(it, { actors: ['Modération'], mod: true });   // écrit au nom de la modération : pas le pseudo de l'admin
 		}
 		if (r.kind === 'like') likes.set(r.photo_id + ':' + r.seen, it);
 		out.push(it);

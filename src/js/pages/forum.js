@@ -1,7 +1,7 @@
 // Page « Forum de la zone » (forum.html), ouverte par un kube Forum.
 // Forum de zone : on n'y entre que par un kube Forum posé dans la zone (option du portage, le serveur d'origine n'existe plus)
 import { siteChrome, requireRegistered, sitePopup, loadWallet, fileProtocolWarning, formatTools, bindFormatTools, net, api, userPage, siteReady, prefetch } from '../site.js';
-import { loadState, loadForums, saveForums, ZONE, START_ZONES, SMILEY_BAR, smileySrc, formatPost, hasRolls } from '../save.js';
+import { loadState, loadForums, saveForums, ZONE, START_ZONES, SMILEY_BAR, smileySrc, formatPost, previewPost, hasRolls } from '../save.js';
 import { ZoneStore } from '../zones.js';
 import { B } from '../blocks.js';
 import { esc, dateTime } from '../text.js';
@@ -77,7 +77,7 @@ if (requireRegistered()) {
 				${formatTools('ftext', net.logged)}<div class="smileybar">${SMILEY_BAR.map(([c, im]) => `<img src="${smileySrc(im)}" title="${esc(c)}" data-c="${esc(c)}" alt="">`).join('')}</div></td></tr>
 			<tr><th></th><td><a href="#" class="button" id="fsend">Envoyer</a></td></tr></table>`;
 		box.innerHTML = html;
-		bindFormatTools(box);
+		bindFormatTools(box, v => previewPost(v, true));
 		box.querySelectorAll('.smileybar img').forEach(im => im.onclick = () => {
 			const t = document.getElementById('ftext');
 			const p = t.selectionStart ?? t.value.length;

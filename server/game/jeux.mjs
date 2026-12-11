@@ -34,6 +34,11 @@ const NAMES = {
 	carte: 'carte', card: 'carte', skat: 'carte', blatt: 'carte', carta: 'carte', karte: 'carte',
 };
 const DICE = ['dice', 'dc', 'de', 'des', 'd', 'w', 'dado'], SIDES = ['4', '6', '8', '10', '12', '20', '100'];
+// début d'un message, sans les codes de mise en forme, ni les récompenses, ni le contenu des spoilers (messagerie, notifications)
+export function excerpt(text, max) {
+	const t = String(text ?? '').replace(/\|\|[\s\S]+?\|\|/g, '[spoiler]').replace(/\{r=[^}]*\}|\*\*|\/\/|~~|__|^> /gm, '').replace(/\s+/g, ' ').trim();
+	return t.length > max ? t.slice(0, max) + '…' : t;
+}
 // nom canonique d'un code ({D6} -> d6, {rps} -> pfc), ou null
 function kind(name, n) {
 	name = name.toLowerCase();

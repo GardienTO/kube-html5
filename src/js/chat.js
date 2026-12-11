@@ -62,8 +62,15 @@ export class Chat {
 		this.input = el.querySelector('input');
 		this.hist = [];      // derniers messages et commandes envoyés (↑ ↓ dans un champ vide)
 		this.histAt = -1;
+		this.sysId = 0;      // messages du jeu (réponses des commandes, erreurs) : -1, -2...
+		this.shown = new Set();   // messages dont on a ouvert les spoilers (la liste est redessinée à chaque message)
 		this.cmd = net.me && net.me.admin ? new ChatCommands(this) : null;   // commandes « / » des administrateurs
 		game.canvas.parentNode.appendChild(el);
+		this.log.addEventListener('mousedown', e => { if (e.target.closest('.spoil')) e.preventDefault(); });   // le champ garde la main
+		this.log.addEventListener('click', e => {
+			const l = e.target.closest('.spoil')?.closest('[data-m]');
+			if (l) { this.shown.add(+l.dataset.m); this.render(); }
+		});
 		// choix d'un smiley, d'un dé ou de /me : inséré à la place du curseur, le champ garde la main
 		this.picker = el.querySelector('.chat-picker');
 		el.querySelector('.chat-smile').onmousedown = e => e.preventDefault();
@@ -103,7 +110,7 @@ export class Chat {
 		sb.onmousedown = nb.onmousedown = e => e.preventDefault();
 		sb.onclick = e => { e.preventDefault(); this.sound = !this.sound; save(SOUND_KEY, this.sound); show(); if (this.sound && this.notif) { lastPop = 0; pop(); } };
 		nb.onclick = e => { e.preventDefault(); this.notif = !this.notif; save(NOTIF_KEY, this.notif); show(); };
-		el.querySelectorAll('[data-ch]').forEach(a => a.onclick = e => { e.preventDefault(); this.tab = a.dataset.ch; this.unread[this.tab] = 0; this.render(); this.input.focus(); });
+		el.querySelectorAll('[data-ch]').forEach(a => a.onclick = e => { e.preventDefault(); this.tab = a.dataset.ch; this.unread[this.tab] = 0; this.render(true); this.input.focus(); });
 		this.input.addEventListener('keydown', e => {
 			e.stopPropagation();
 			if (this.cmd && this.cmd.key(e)) return;
@@ -143,31 +150,53 @@ export class Chat {
 	async load() {
 		try {
 			const r = await api('chat_history');
-			const now = performance.now();
-			for (const m of [...r.g, ...r.z, ...(r.m || [])]) m.at = now - SHOW_MS;   // l'historique ne s'affiche que chat ouvert
-			if (this.museum) this.msgs.m = (r.m || []).map(m => ({ ...m, ch: 'm' }));
-			else this.msgs.g = r.g.map(m => ({ ...m, ch: 'g' }));
-			if (!this.museum) { this.msgs.z = r.z.map(m => ({ ...m, ch: 'z' })); this.zone = r.zone; }
+			if (this.museum) this.merge('m', r.m || []);
+			else {
+				this.merge('g', r.g);
+				this.zone ||= r.zone;
+				if (this.elsewhere(r.zone)) this.loadSoon();   // le serveur nous croit encore dans la zone d'avant : on redemande
+				else this.merge('z', r.z.map(m => ({ ...m, zone: r.zone })));
+			}
 		} catch (e) { }
 		this.render();
 	}
+	loadSoon() {
+		clearTimeout(this._zoneTimer);
+		this._zoneTimer = setTimeout(() => this.load(), 2500);   // après la position envoyée au serveur
+	}
+
+	// historique du serveur ajouté à la liste d'un salon, sans toucher aux messages déjà là : il est rechargé à chaque changement
+	// de zone, et ceux qui viennent d'arriver doivent rester affichés sur le jeu (chat fermé)
+	merge(ch, hist) {
+		const ids = new Set(hist.map(m => m.id)), first = hist[0]?.id ?? Infinity, last = hist.at(-1)?.id ?? -Infinity;
+		// absent de l'historique alors qu'il devrait y être : effacé par la modération entre-temps
+		const list = this.msgs[ch].filter(m => m.system || this.elsewhere(m.zone) || m.id < first || m.id > last || ids.has(m.id));
+		const have = new Set(list.map(m => m.id)), at = performance.now() - SHOW_MS;   // l'historique ne s'affiche que chat ouvert
+		for (const m of hist) if (!have.has(m.id)) {
+			const i = list.findIndex(x => x.id > m.id);
+			list.splice(i < 0 ? list.length : i, 0, { ...m, ch, at });
+		}
+		this.msgs[ch] = list.slice(-100);
+	}
+
+	// zone [zx, zy] autre que celle où l'on est
+	elsewhere(z) { return !!(z && this.zone) && (z[0] !== this.zone[0] || z[1] !== this.zone[1]); }
 
 	// appelée par le jeu quand le joueur change de zone : nouveau canal de zone
 	setZone(zx, zy) {
 		if (this.museum || (this.zone && this.zone[0] === zx && this.zone[1] === zy)) return;
 		this.zone = [zx, zy];
-		this.msgs.z = [];
+		const now = performance.now();
+		this.msgs.z = this.msgs.z.filter(m => now - m.at < SHOW_MS);   // ceux qui viennent d'arriver restent le temps d'être lus
 		this.unread.z = 0;
-		clearTimeout(this._zoneTimer);
-		this._zoneTimer = setTimeout(() => this.load(), 2500);   // après la position envoyée au serveur
-		this.render();
+		this.loadSoon();
+		this.render(this.tab === 'z');
 	}
 
 	receive(p) {
 		if (this.museum !== (p.ch === 'm')) return;   // le salon du musée et le chat du vrai monde ne se mélangent pas
 		const m = { ...p.m, ch: p.ch, at: performance.now() };
-		// zone voisine : le relais ne l'envoie que si l'auteur est tout près ; on indique d'où il vient
-		if (p.ch === 'z' && p.zone && !(this.zone && p.zone[0] === this.zone[0] && p.zone[1] === this.zone[1])) m.from = p.zone;
+		if (p.ch === 'z' && p.zone) m.zone = p.zone;
 		const list = this.msgs[p.ch];
 		if (list.some(x => x.id === m.id)) return;
 		list.push(m);
@@ -198,7 +227,7 @@ export class Chat {
 		this.isOpen = true;
 		this.unread[this.tab] = 0;
 		this.el.classList.add('open');
-		this.render();
+		this.render(true);
 		setTimeout(() => {
 			this.input.focus();
 			const n = this.input.value.length;
@@ -258,12 +287,12 @@ export class Chat {
 	}
 
 	system(text) {
-		this.msgs[this.tab].push({ id: -Date.now(), author: '', text, system: true, at: performance.now(), ch: this.tab });
-		this.render();
+		this.msgs[this.tab].push({ id: --this.sysId, author: '', text, system: true, at: performance.now(), ch: this.tab });
+		this.render(true);
 	}
 
 	line(m) {
-		if (m.system) return `<div class="chat-line system">${esc(m.text)}</div>`;
+		if (m.system) return `<div class="chat-line system" data-m="${m.id}">${esc(m.text)}</div>`;
 		// couleur du pseudo (débloquée par les points de récompenses, voir Ma page) : un code #rrggbb, « gold » (or, avec un halo) ou « rainbow » (arc-en-ciel)
 		const col = m.admin ? '' : m.color === 'rainbow' || m.color === 'gold' ? ' ' + m.color : /^#[0-9a-f]{6}$/i.test(m.color || '') ? `" style="color:${m.color}` : '';
 		const who = `<b class="${m.admin ? 'admin' : ''}${col}">${esc(m.author)}</b>`;
@@ -271,16 +300,23 @@ export class Chat {
 		const d = /^\/mort (water|lava) (\d+)$/.exec(m.text);
 		if (d) {
 			const list = DEATHS[d[1]];
-			return `<div class="chat-line death ${d[1]}">${d[1] === 'lava' ? '🔥' : '💧'} ${esc(list[+d[2] % list.length]).replaceAll('{p}', who)}</div>`;
+			return `<div class="chat-line death ${d[1]}" data-m="${m.id}">${d[1] === 'lava' ? '🔥' : '💧'} ${esc(list[+d[2] % list.length]).replaceAll('{p}', who)}</div>`;
 		}
-		const zoneTag = m.from ? `<span class="chat-ch">[${m.from[0]}][${m.from[1]}]</span> ` : !this.isOpen && m.ch === 'z' ? '<span class="chat-ch">[Zone]</span> ' : '';
+		// zone voisine (le relais ne l'envoie que si l'auteur est tout près) ou zone que l'on vient de quitter : on indique laquelle
+		const zoneTag = this.elsewhere(m.zone) ? `<span class="chat-ch">[${m.zone[0]}][${m.zone[1]}]</span> ` : !this.isOpen && m.ch === 'z' ? '<span class="chat-ch">[Zone]</span> ' : '';
+		const text = t => { const h = formatPost(t, true, false); return this.shown.has(m.id) ? h.replaceAll('class="spoil"', 'class="spoil on"') : h; };
 		// jeu de rôle : « /me danse » -> « * Pseudo danse »
 		const me = /^\/me\s+(.+)$/.exec(m.text);
-		if (me) return `<div class="chat-line rp">${zoneTag}* ${who} ${formatPost(me[1], true, false)}</div>`;
-		return `<div class="chat-line">${zoneTag}${who} ${formatPost(m.text, true, false)}</div>`;
+		if (me) return `<div class="chat-line rp" data-m="${m.id}">${zoneTag}* ${who} ${text(me[1])}</div>`;
+		return `<div class="chat-line" data-m="${m.id}">${zoneTag}${who} ${text(m.text)}</div>`;
 	}
 
-	render() {
+	// toEnd : aller au dernier message (chat qu'on ouvre, autre onglet, réponse du jeu). Sinon, chat ouvert, on ne suit les nouveaux
+	// messages que si on était déjà en bas : plus haut, les lignes qu'on lit ne bougent pas
+	render(toEnd = false) {
+		const log = this.log, y0 = log.getBoundingClientRect().top;
+		const follow = toEnd || !this.isOpen || log.scrollHeight - log.scrollTop - log.clientHeight < 8;
+		const seen = follow ? [] : [...log.children].map(l => [l.dataset.m, l.getBoundingClientRect()]).filter(([, r]) => r.bottom > y0);
 		this.fit();
 		const tabs = this.el.querySelectorAll('[data-ch]');
 		tabs[0].textContent = this.museum ? 'Musée' : 'Général';
@@ -298,6 +334,10 @@ export class Chat {
 			const recent = !this.notif ? [] : [...this.msgs.g, ...this.msgs.z, ...this.msgs.m].filter(m => now - m.at < SHOW_MS).sort((a, b) => a.at - b.at).slice(-6);
 			this.log.innerHTML = recent.map(m => this.line(m).replace('class="chat-line', `style="opacity:${Math.min(1, (SHOW_MS - (now - m.at)) / 2000).toFixed(2)}" class="chat-line`)).join('');
 		}
-		this.log.scrollTop = this.log.scrollHeight;
+		for (const [id, r] of seen) {   // première ligne encore là : remise à la même hauteur
+			const l = log.querySelector(`[data-m="${id}"]`);
+			if (l) { log.scrollTop += l.getBoundingClientRect().top - r.top; return; }
+		}
+		log.scrollTop = log.scrollHeight;
 	}
 }

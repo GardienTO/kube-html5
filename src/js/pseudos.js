@@ -74,6 +74,7 @@ export function pseudoComplete(el, mode = 'list') {
 		const c = s + p.length + after.length;
 		el.setSelectionRange(c, c);
 		el.focus();
+		el.dispatchEvent(new Event('change'));   // aperçu du message (bindFormatTools, site.js)
 	};
 	const update = () => {
 		clearTimeout(timer);
