@@ -2,9 +2,32 @@
 import { siteChrome, loadAtlas, fileProtocolWarning, requireRegistered, net, api, applyAccount, siteReady, prefetch } from '../site.js';
 import { loadState, today, loadWallet, saveWallet } from '../save.js';
 import { Game, TUTO } from '../game.js';
-import { GLASSES, TUNE0 } from '../renderer.js';
+import { GLASSES, TUNE0, TUNE_BASE } from '../renderer.js';
 import { isTouch, touchLayout } from '../touch.js';
 import { setupMuseum } from './musee.js';
+
+// Lumière de base revue le 2026-12-11 (TUNE_BASE, renderer.js) : une seule fois par navigateur, les réglages enregistrés sont
+// convertis pour garder la même image. Un curseur resté à 100 % prend la nouvelle base ; un curseur déplacé est divisé par elle
+// (luminosité 90 % en Jour devient 112,5 %, le rendu est identique). Les « anciens réglages » du bouton Par défaut aussi.
+function rebaseLight() {
+	try {
+		if (localStorage.getItem('kube.light.base') === '2') return;
+		for (const key of ['kube.light', 'kube.light.prev']) {
+			const all = JSON.parse(localStorage.getItem(key) || 'null');
+			if (!all || typeof all !== 'object') continue;
+			for (const [fx, base] of Object.entries(TUNE_BASE)) {
+				const t = all[fx];
+				if (!t || typeof t !== 'object') continue;
+				for (const [k, b] of Object.entries(base)) {
+					const v = +t[k];
+					if (Number.isFinite(v) && v !== 1) t[k] = Math.round(v / b * 1000) / 1000;
+				}
+			}
+			localStorage.setItem(key, JSON.stringify(all));
+		}
+		localStorage.setItem('kube.light.base', '2');
+	} catch (e) { }
+}
 // téléphone ou tablette : le jeu occupe tout l'écran, avec des commandes tactiles
 const touch = isTouch();
 document.body.classList.toggle('touchplay', touch);
@@ -191,6 +214,7 @@ if (requireRegistered()) {
 				{
 					const btn = document.getElementById('lightbtn'), panel = document.getElementById('lightpanel');
 					let tunes = {};
+					rebaseLight();
 					try { tunes = JSON.parse(localStorage.getItem('kube.light')) || {}; } catch (e) { }
 					game.renderer.tunes = tunes;
 					const inputsAll = [...panel.querySelectorAll('input[data-k]')];

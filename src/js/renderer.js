@@ -271,7 +271,9 @@ void main() {
 	uint anim = (vFlags >> 2) & 3u;
 	if (anim != 0u) {
 		float speed = anim == 1u ? 48.0 : 28.0;
-		uv.y = fract(uv.y + floor(uTime * speed / 16.0) / 16.0);
+		// défilement par pas d'un pixel, comme Level.hx : int(vitesse * t / 16) lignes (eau 3 px/s, lave 1,75 px/s).
+		// Le jeu d'origine tournait ses textures de 180° : le décalage se soustrait ici, et le flot descend le long des faces.
+		uv.y = fract(uv.y - floor(uTime * speed / 16.0) / 16.0);
 	}
 	// niveau de détail : une version réduite de la texture quand un kube lointain ne couvre que quelques pixels
 	// (sans cela, les textures scintillent au loin et en mouvement)
@@ -472,6 +474,10 @@ export const GLASSES = [null, 'Jour', 'Crépuscule', 'Nuit'];
 // réglages de la lumière (panneau sous le jeu) : multiplicateurs, 1 = rendu prévu. exp : luminosité, sun : soleil, amb : ombres,
 // sat : couleurs (pas de réglage du brouillard : il cache le monde au loin, le réduire serait de la triche)
 export const TUNE0 = Object.freeze({ exp: 1, sun: 1, amb: 1, sat: 1 });   // Montre Kwatch : heure du monde (0 = rendu d'origine)
+// lumière de base de chaque mode, revue le 2026-12-11 : ce qui s'affichait avant à ces pourcentages s'affiche maintenant à 100 %
+// (Jour : luminosité 80 %, soleil 80 % ; Crépuscule : luminosité 80 %, soleil 50 %). Sert aussi à convertir les réglages
+// déjà enregistrés par les joueurs (pages/jouer.js), pour qu'ils gardent la même image.
+export const TUNE_BASE = Object.freeze({ 1: { exp: 0.8, sun: 0.8 }, 2: { exp: 0.8, sun: 0.5 } });
 
 // personnages des autres joueurs (monde partagé) : 6 morceaux articulés, texturés en pixel-art comme les kubes
 // (8 x 8 pixels par face, grain léger par pixel), tournés dans le sens du regard
@@ -900,7 +906,8 @@ export class Renderer {
 		if (!P) return null;
 		const sun = [Math.cos(P.az) * Math.cos(P.el), Math.sin(P.az) * Math.cos(P.el), Math.sin(P.el)];
 		const t = this.tune();   // réglages du joueur (panneau « Lumière ») : luminosité, soleil, ombres
-		return { ...P, exp: P.exp * t.exp, sunCol: P.sunCol.map(v => v * t.sun), amb: P.amb.map(v => v * t.amb), sun, night: P.night || 0 };
+		const b = TUNE_BASE[this.fx] || TUNE0;
+		return { ...P, exp: P.exp * b.exp * t.exp, sunCol: P.sunCol.map(v => v * b.sun * t.sun), amb: P.amb.map(v => v * t.amb), sun, night: P.night || 0 };
 	}
 	// réglages de la lumière du mode en cours (Montre Kwatch), choisis par le joueur sous le jeu ; 1 partout = rendu prévu
 	tune() { return (this.fx && this.tunes && this.tunes[this.fx]) || TUNE0; }
