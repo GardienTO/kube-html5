@@ -950,6 +950,14 @@ export class Game {
 			if (e.code === 'Enter' || e.code === 'Home') this.toggleFullScreen();
 		});
 		window.addEventListener('keyup', e => this.keys.delete(e.code));
+		// Maj : lue aussi sur la souris et sur les lettres. Un Firefox protégé contre le pistage (privacy.resistFingerprinting, LibreWolf,
+		// Tor) n'envoie pas l'appui sur Maj lui-même : ni marche lente, ni Maj + clic. Lettres sauf en Verr. Maj (la majuscule y fait croire à Maj)
+		const syncShift = e => {
+			if (e.code !== undefined && (!/^Key/.test(e.code) || e.getModifierState('CapsLock'))) return;
+			if (!e.shiftKey) { this.keys.delete('ShiftLeft'); this.keys.delete('ShiftRight'); }
+			else if (!this.isDown('ShiftLeft', 'ShiftRight')) this.keys.add('ShiftLeft');
+		};
+		for (const ev of ['mousemove', 'mousedown', 'mouseup', 'keydown']) window.addEventListener(ev, syncShift, true);
 		window.addEventListener('blur', () => { this.keys.clear(); this.hold = null; });
 		c.addEventListener('contextmenu', e => e.preventDefault());
 		c.addEventListener('mousedown', e => {

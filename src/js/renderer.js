@@ -326,6 +326,20 @@ void main() {
 const QUAD_VS = `#version 300 es
 layout(location=0) in vec2 aPos;
 void main() { gl_Position = vec4(aPos, 0.0, 1.0); }`;
+// un niveau réduit de l'atlas (_atlasMips) : moyenne de 4 pixels, en nombres entiers
+const MIP_FS = `#version 300 es
+precision highp float; precision highp int;
+uniform highp sampler2D uTex; uniform int uLod;
+out vec4 outColor;
+void main() {
+	ivec2 p = ivec2(gl_FragCoord.xy) * 2;
+	ivec3 c = ivec3(0); int a = 0;
+	for (int k = 0; k < 4; k++) {
+		ivec4 s = ivec4(texelFetch(uTex, p + ivec2(k & 1, k >> 1), uLod) * 255.0 + 0.5);
+		c += s.rgb * s.a; a += s.a;
+	}
+	outColor = vec4(vec3(a > 0 ? c / a : ivec3(0)), float(a / 4)) / 255.0;
+}`;
 const SKY_FS = `#version 300 es
 precision highp float;
 ${SKY_GLSL}
@@ -799,6 +813,8 @@ export class Renderer {
 		this.viewDist = 96;               // le brouillard est opaque à 90 kubes (8160 = 90,3²)
 		this.fogD2 = 8160;
 		this.maxLod = 4;
+		// plus grande image possible : 2048 pixels seulement dans un Firefox protégé contre le pistage (au-delà, la vue restait noire)
+		this.maxSize = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), ...gl.getParameter(gl.MAX_VIEWPORT_DIMS)) || 2048;
 		this.bufW = 400; this.bufH = 300; // taille de la vue du jeu d'origine (420x320 moins le cadre)
 		this.chunks = new Map();
 		this.triCount = 0;
@@ -856,32 +872,8 @@ export class Renderer {
 		this.tex = gl.createTexture();
 		gl.bindTexture(gl.TEXTURE_2D, this.tex);
 		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlasImage);
-		// niveaux réduits (8, 4, 2, 1 pixels par kube), calculés tuile par tuile : les textures voisines de l'atlas
-		// ne se mélangent jamais ; la couleur est moyennée sur les pixels opaques (pas de bords sombres aux feuilles)
-		{
-			const cv = document.createElement('canvas');
-			cv.width = atlasImage.width; cv.height = atlasImage.height;
-			const c2 = cv.getContext('2d');
-			c2.drawImage(atlasImage, 0, 0);
-			let src = c2.getImageData(0, 0, cv.width, cv.height).data, w = cv.width, h = cv.height;
-			for (let lv = 1; lv <= 4; lv++) {
-				const nw = w >> 1, nh = h >> 1, dst = new Uint8Array(nw * nh * 4);
-				for (let y = 0; y < nh; y++) for (let x = 0; x < nw; x++) {
-					let r = 0, gg = 0, b = 0, a = 0;
-					for (let k = 0; k < 4; k++) {
-						const i = (((y * 2 + (k >> 1)) * w) + x * 2 + (k & 1)) * 4, al = src[i + 3];
-						r += src[i] * al; gg += src[i + 1] * al; b += src[i + 2] * al; a += al;
-					}
-					const o = (y * nw + x) * 4;
-					if (a) { dst[o] = r / a; dst[o + 1] = gg / a; dst[o + 2] = b / a; }
-					dst[o + 3] = a / 4;
-				}
-				gl.texImage2D(gl.TEXTURE_2D, lv, gl.RGBA, nw, nh, 0, gl.RGBA, gl.UNSIGNED_BYTE, dst);
-				src = dst; w = nw; h = nh;
-			}
-			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 4);
-		}
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST_MIPMAP_NEAREST);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+		this.atlasW = atlasImage.width; this.atlasH = atlasImage.height;
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
 
 		// quad plein écran
@@ -893,6 +885,7 @@ export class Renderer {
 		gl.enableVertexAttribArray(0);
 		gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 		gl.bindVertexArray(null);
+		this._atlasMips();
 
 		this.indexBuf = gl.createBuffer();
 		this.indexQuads = 0;
@@ -901,6 +894,41 @@ export class Renderer {
 		// cube de sélection (créé à la volée)
 		this.selVao = gl.createVertexArray();
 		this.selBuf = gl.createBuffer();
+	}
+
+	// niveaux réduits de l'atlas (8, 4, 2, 1 pixels par kube), chacun tiré du précédent par groupes de 2 x 2 pixels : les textures
+	// voisines ne se mélangent jamais ; la couleur est moyennée sur les pixels opaques (pas de bords sombres aux feuilles).
+	// Faits par la carte graphique, sans relire d'image (getImageData) : un Firefox protégé contre le pistage
+	// (privacy.resistFingerprinting, LibreWolf, Tor) y répond par des couleurs au hasard, et tout était rayé de blanc et de rose au loin
+	_atlasMips() {
+		const gl = this.gl, M = compile(gl, QUAD_VS, MIP_FS), fb = gl.createFramebuffer();
+		gl.useProgram(M.p);
+		gl.uniform1i(M.u.uTex, 0);
+		gl.activeTexture(gl.TEXTURE0);
+		gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
+		gl.bindVertexArray(this.quadVao);
+		gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+		for (let lv = 1; lv <= this.maxLod; lv++) {
+			const w = this.atlasW >> lv, h = this.atlasH >> lv;
+			// dessiné dans une texture à part, puis copié : lire et écrire la même texture n'est pas sûr partout
+			const tmp = gl.createTexture();
+			gl.bindTexture(gl.TEXTURE_2D, tmp);
+			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+			gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tmp, 0);
+			gl.bindTexture(gl.TEXTURE_2D, this.tex);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, lv - 1);
+			gl.viewport(0, 0, w, h);
+			gl.uniform1i(M.u.uLod, lv - 1);
+			gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+			gl.texImage2D(gl.TEXTURE_2D, lv, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+			gl.copyTexSubImage2D(gl.TEXTURE_2D, lv, 0, 0, 0, 0, w, h);
+			gl.deleteTexture(tmp);
+		}
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, this.maxLod);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST_MIPMAP_NEAREST);
+		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+		gl.deleteFramebuffer(fb); gl.deleteProgram(M.p);
+		gl.bindVertexArray(null);
 	}
 
 	// Montre Kwatch (1 Jour, 2 Crépuscule, 3 Nuit) : astre (soleil ou lune), couleurs de sa lumière, du ciel et de l'ambiance
@@ -1454,7 +1482,8 @@ export class Renderer {
 		if (!this._rect || ++this._rectAge > 30) { this._rect = c.getBoundingClientRect(); this._rectAge = 0; }
 		const r = this._rect;
 		const cw = r.width || c.clientWidth, chh = r.height || c.clientHeight;
-		let w = Math.max(1, Math.round(cw * dpr)), h = Math.max(1, Math.round(chh * dpr));
+		const k = Math.min(dpr, this.maxSize / Math.max(cw, chh, 1));
+		let w = Math.max(1, Math.round(cw * k)), h = Math.max(1, Math.round(chh * k));
 		if (this.forceSize) { w = this.forceSize.w; h = this.forceSize.h; }   // photo HD
 		if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
 	}
