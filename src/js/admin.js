@@ -1291,6 +1291,10 @@ async function settings() {
 			${row('Mégakubes par jour', num('megakubes', 0, 10000), D.megakubes, 'maximum de mégakubes transmutés par joueur et par jour')}
 			${row('Jetons : Dolmen dans une zone vierge', num('dolmen_mk', 0, 100000), D.dolmen_mk, 'mégakube de Sombre transformé en Dolmen sans autre Dolmen dans les 5 × 5 zones autour (0 : rien)')}
 			${row('Jetons : nouveau Dolmen touché', num('dolmen_touch', 0, 100000), D.dolmen_touch, 'la première fois qu\'un joueur touche un Dolmen, sauf ceux qu\'il a posés, s\'il dévoile de nouvelles zones (0 : rien)')}
+			${row('Location : points d\'un ancien joueur', num('rent_pts', 0, 100000), D.rent_pts, 'en dessous (points des récompenses), le joueur est « nouveau » : locations courtes et peu de zones (0 : personne n\'est nouveau)')}
+			${row('Location : jours d\'avance (nouveau joueur)', num('rent_new_days', 1, 3650), D.rent_new_days, 'un nouveau joueur loue ou prolonge une zone jusqu\'à ce nombre de jours à l\'avance au plus')}
+			${row('Location : zones (nouveau joueur)', num('rent_new_zones', 1, 1000), D.rent_new_zones, 'zones louées en même temps au plus par un nouveau joueur')}
+			${row('Location : jours d\'avance (tous)', num('rent_max_days', 7, 3650), D.rent_max_days, 'personne ne loue plus loin à l\'avance (365 : un an), sauf les admins')}
 			</table>
 			<div class="toolbar" style="margin-top:10px"><button id="save">Enregistrer</button><button class="ghost" id="reset">Revenir aux valeurs d'origine</button></div>
 		</div>`;

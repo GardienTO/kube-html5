@@ -5,7 +5,8 @@ import { RENT_OFFERS, EXILE_REACH, B_TELEPORT } from '../game/constants.mjs';
 import { activeRental, rentalRight, rentNear, canRent, rentalsFor, isPublicZone, exileReachOk, zoneAllows } from '../game/zones.mjs';
 import { specialOk, worldBlocks, writeBlock, forgetUndo } from '../game/world.mjs';
 import { playCheck, actPos } from '../game/anticheat.mjs';
-import { needMe, lockMe, lockWorld, addTokens } from '../game/players.mjs';
+import { needMe, lockMe, lockWorld, addTokens, rewardPoints } from '../game/players.mjs';
+import { gameCfg } from '../game/settings.mjs';
 
 // nouvelle location (ou exil) d'une zone : la ligne d'une ancienne location d'un AUTRE joueur, finie, est remise à neuf (nom,
 // description, droits, photo, secret) ; prolonger sa propre zone garde tout
@@ -27,6 +28,25 @@ function addMonths(sec, n) {
 	return Math.floor(d.getTime() / 1000);
 }
 
+// limites de location (réglages du jeu rent_*) : un nouveau joueur (moins de rent_pts points de récompenses) loue ou prolonge au plus
+// rent_new_days jours à l'avance et a au plus rent_new_zones zones en même temps ; tout le monde : rent_max_days jours à l'avance au plus.
+// Les admins n'ont pas de limite. owner : le locataire (pas le gérant qui prolonge pour lui) ; newZone : zone qu'il n'a pas encore ;
+// self : c'est lui qui paie (sinon un gérant). Les locations déjà payées ne changent pas.
+async function rentLimits(ctx, owner, zx, zy, until, newZone, self) {
+	if (owner.is_admin) return;
+	const c = await gameCfg(ctx), need = int(c.rent_pts), pts = rewardPoints(owner), isNew = pts < need;
+	const days = isNew ? int(c.rent_new_days) : int(c.rent_max_days);
+	if (until > time() + days * 86400 + 60) {
+		if (!isNew) fail(`Une zone ne se loue pas plus de ${days} jours à l'avance.`);
+		fail(self ? `Nouveau joueur : une zone se loue ou se prolonge ${days} jours à l'avance au plus, tant que vous avez moins de ${need} points (vous en avez ${pts}). Choisissez une offre plus courte, ou prolongez plus tard.`
+			: `Le locataire de cette zone est un nouveau joueur : sa location ne peut pas aller plus de ${days} jours à l'avance.`);
+	}
+	if (isNew && newZone) {
+		const n = int(await ctx.db.val('SELECT COUNT(*) FROM rentals WHERE player_id = ? AND until > ? AND NOT (zx = ? AND zy = ?)', [owner.id, ymdhis(time()), zx, zy]));
+		if (n >= int(c.rent_new_zones)) fail(`Nouveau joueur : ${c.rent_new_zones} zones louées au plus en même temps, tant que vous avez moins de ${need} points (vous en avez ${pts}).`);
+	}
+}
+
 export async function rent(ctx) {
 	const me = await lockMe(ctx, await needMe(ctx));
 	const zx = ctx.int('zx'), zy = ctx.int('zy'), offer = ctx.str('offer', 10);
@@ -45,6 +65,7 @@ export async function rent(ctx) {
 	if (me.tokens < o.price) fail('Pas assez de jetons.');
 	const from = cur ? tsSec(cur.until) : time();
 	const until = o.days ? from + o.days * 86400 : addMonths(from, o.months);
+	await rentLimits(ctx, manager ? await ctx.db.one('SELECT * FROM players WHERE id = ?', [cur.player_id]) : me, zx, zy, until, !mine && !manager, !manager);
 	if (manager) await ctx.db.q('UPDATE rentals SET until = ? WHERE zx = ? AND zy = ?', [ymdhis(until), zx, zy]);
 	else await ctx.db.q(RENT_UPSERT, [zx, zy, me.id, ymdhis(until), 0]);
 	await addTokens(ctx, me.id, -o.price, `Kube : location de la zone [${zx}][${zy}]`);
@@ -110,6 +131,7 @@ export async function exile(ctx) {
 	if (!me.is_admin) for (const b of (await worldBlocks(ctx, cells)).values()) if (b !== B_TELEPORT) fail('Il faut 27 kubes Téléport.');
 	// tout ou rien : si la location ne peut pas être enregistrée, les Téléports ne sont pas retirés
 	const until = (r ? tsSec(r.until) : time()) + 100 * 86400;
+	await rentLimits(ctx, me, zx, zy, until, !r, true);
 	await ctx.transaction(async () => {
 		for (const [x, y, z] of cells) await writeBlock(ctx, me, x, y, z, 0);
 		await ctx.db.q(RENT_UPSERT, [zx, zy, me.id, ymdhis(until), 1]);

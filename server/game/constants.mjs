@@ -23,6 +23,9 @@ export const GAME_DEFAULTS = {
 	welcome: 300, bonus: 100, bonus5: 0, bonus5h: 2, energy: 125, chests: 40, megakubes: 30,
 	// jetons : Dolmen posé (mégakube de Sombre) sans autre Dolmen dans les 5 x 5 zones autour ; Dolmen touché pour la 1re fois (pas les siens)
 	dolmen_mk: 5, dolmen_touch: 1,
+	// location : « nouveau joueur » sous rent_pts points de récompenses (rent_new_days jours d'avance, rent_new_zones zones au plus) ;
+	// tout le monde : rent_max_days jours d'avance au plus (voir rentLimits, server/controllers/rent.mjs)
+	rent_pts: 100, rent_new_days: 14, rent_new_zones: 3, rent_max_days: 365,
 };
 export const GAME_DISPLAY = ['hd', 'players', 'names', 'mouse', 'fov', 'viewdist', 'zoom'];
 
