@@ -101,6 +101,9 @@ export const SECRET_SEE = 3;
 export const CHEST_LOOT = [[69, 30], [76, 20], [74, 15], [72, 15], [55, 15], [70, 5]];
 export const TP_CHAIN = 600;   // kubes : quelques sauts de kube Téléport (96 au plus chacun) entre deux positions
 export const REACH = 7;        // kubes entre les pieds du joueur et le centre de la case visée (le jeu sélectionne jusqu'à 6)
+// annulation (touche U) : le jeu oublie le dernier kube à plus de 8 kubes au sol (src/js/game.js, doMove), en hauteur sans limite.
+// Un demi-kube de marge : le pas fait entre deux images (U est lu avant le déplacement), position envoyée arrondie.
+export const UNDO_REACH = 8.5;
 // mégakube : kube -> [kube obtenu, nombre]
 export const MEGAKUBES = { 55: [56, 3], 62: [66, 3], 69: [68, 3], 63: [67, 3], 64: [67, 3], 65: [67, 3], 67: [B_TELEPORT, 2], 68: [B_TELEPORT, 2], 76: [75, 1], 74: [75, 1] };
 export const ENERGY_SLACK = 10;      // marge (décalages réseau, annulations)

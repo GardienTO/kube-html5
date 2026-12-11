@@ -14,7 +14,7 @@ import { Binary, HttpError } from '../core/context.mjs';
 import { jenc, int, str, bool, isObj, trim, mbLen, mbSubstr, time } from '../core/values.mjs';
 import { fail } from '../core/context.mjs';
 import { gameCfg } from '../game/settings.mjs';
-import { logIn, addTokens, verifyPassword, NO_PASSWORD, guestCookiePlayer, guestCookieClear } from '../game/players.mjs';
+import { logIn, addTokens, verifyPassword, NO_PASSWORD, guestCookiePlayer, guestCookieClear, loginLimit } from '../game/players.mjs';
 import { isConfigAdmin } from '../game/admins.mjs';
 import { autoSeedBeton } from '../game/beton.mjs';
 
@@ -55,7 +55,7 @@ async function etwinHttp(method, url, headers, body = null) {
 // rendu unique avec un nombre au bout s'il est déjà pris par un autre joueur.
 async function etwinPseudo(ctx, name, self) {
 	let s = trim(name).replace(/[^A-Za-z0-9À-ÖØ-öø-ÿ_-]+/gu, '_').replace(/^_+|_+$/g, '');
-	if (/^visiteur/i.test(s)) s = 'ET_' + s;   // « Visiteur... » est réservé aux parties sans compte
+	if (/^visiteur/i.test(s) || /^mod[eéè]ration$/i.test(s)) s = 'ET_' + s;   // « Visiteur... » : parties sans compte ; « Modération » : messages des admins au forum
 	if (mbLen(s) < 3) s = 'Joueur' + (s !== '' ? '_' + s : '');
 	s = mbSubstr(s, 0, 20);
 	let tryName = s;
@@ -218,9 +218,7 @@ export async function etwinNew(ctx) {
 export async function etwinClaim(ctx) {
 	const v = await pendingOrFail(ctx);
 	const pseudo = ctx.str('pseudo', 20);
-	if (await ctx.db.val("SELECT COUNT(*) FROM login_fails WHERE ip = ? AND at > CURRENT_TIMESTAMP - INTERVAL '15' MINUTE", [ctx.ip]) >= 10
-		|| await ctx.db.val("SELECT COUNT(*) FROM login_fails WHERE LOWER(pseudo) = LOWER(?) AND at > CURRENT_TIMESTAMP - INTERVAL '15' MINUTE", [pseudo]) >= 30)
-		fail('Trop d\'essais : réessayez dans un quart d\'heure.', 429);
+	await loginLimit(ctx, pseudo);
 	const p = await ctx.db.one('SELECT * FROM players WHERE LOWER(pseudo) = LOWER(?)', [pseudo]);
 	if (!p || !(await verifyPassword(str(ctx.in.pass), p.pass_hash))) {
 		await ctx.db.q('INSERT INTO login_fails (ip, pseudo) VALUES (?, ?)', [ctx.ip, pseudo]);

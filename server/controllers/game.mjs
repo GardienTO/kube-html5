@@ -1,16 +1,16 @@
 // Partie en cours : ouverture du jeu, sauvegarde, position en direct (poll), kubes posés / pris, mégakubes, Dolmens.
 import crypto from 'node:crypto';
 import { fail } from '../core/context.mjs';
-import { jdec, jenc, int, float, bool, empty, isObj, isNumeric, obj, vals, looseEq, round, time, ymd, tsSec, parisDay, parisTz } from '../core/values.mjs';
-import { POWER, B_WATER, B_CHEST, B_LAVA, B_DOLMEN, B_FIXED, B_TELEPORT, REACH, RATE_MAX, ENERGY_SLACK, TP_CHAIN, MEGAKUBES, SWIM_MAX } from '../game/constants.mjs';
+import { jdec, jenc, jencDb, int, float, bool, empty, isObj, isNumeric, obj, vals, looseEq, round, time, ymd, tsSec, parisDay, parisTz } from '../core/values.mjs';
+import { POWER, B_WATER, B_CHEST, B_LAVA, B_DOLMEN, B_FIXED, B_TELEPORT, REACH, UNDO_REACH, RATE_MAX, ENERGY_SLACK, TP_CHAIN, MEGAKUBES, SWIM_MAX } from '../game/constants.mjs';
 import { gameCfg, announceGet } from '../game/settings.mjs';
 import { activeRental, zoneAllows, rentalsFor, isPublicZone } from '../game/zones.mjs';
-import { worldBlock, worldBlocks, blockAt, blockNear, writeBlock, addrOf } from '../game/world.mjs';
+import { worldBlock, worldBlocks, blockAt, blockNear, writeBlock, addrOf, forgetUndo } from '../game/world.mjs';
 import { visCenter, visRange } from '../game/vision.mjs';
 import { tileDist } from '../../src/js/vision.js';
 import {
-	playCheck, claimOk, claimGap, actPos, cheat, counters, energyCap, energyLeft, energyShown, energyPower, bagSize, invGet, invPut, invOut, foundGet,
-	discoveredGet, discoveredAdd, startAllowed, checkPosition, acCols, chestRoll, placeRule, itemsOf, moveSpeed, acExempt, claimMove,
+	playCheck, claimTake, claimSave, actPos, cheat, counters, energyCap, energyLeft, energyShown, energyPower, bagSize, invGet, invPut, invOut, foundGet,
+	discoveredGet, discoveredAdd, startAllowed, checkPosition, acCols, chestRoll, placeRule, itemsOf, moveSpeed, acExempt,
 	canRestart, startedToday, marksOf,
 } from '../game/anticheat.mjs';
 import { needMe, needAdmin, lockMe, lockWorld, accountOut, itemsOut, fixState, rewardsPay, addTokensDaily } from '../game/players.mjs';
@@ -84,19 +84,19 @@ export async function save(ctx) {
 			fail('Vous avez déjà commencé votre journée : pour changer de zone de départ, utilisez le Dématérialisateur Tri-Chromé (boutique). Vous continuez là où vous étiez.');
 		if (menuPos && me.dtc_from !== null) { await ctx.db.q('UPDATE players SET dtc_from = NULL, dtc_until = 0 WHERE id = ?', [me.id]); me.dtc_from = null; me.dtc_until = 0; }
 		if (me.pos_at !== null && !menuPos) { s.px = me.px; s.py = me.py; s.pz = me.pz; }
-		// le point de réveil du jour ne peut être fixé que là où se trouve le joueur (en début de partie, avant la première position en
-		// direct : seulement près d'un lieu de départ autorisé)
-		// réveil du jour effacé (menu « choisir ») : seulement s'il peut repartir (nouveau jour, Dématérialisateur), ou s'il vient de
-		// choisir un nouveau départ autorisé (menuPos) : le Dématérialisateur vient d'être consommé juste au-dessus, canRestart serait
-		// faux et l'ancien réveil restait (noyé, on réapparaissait dans la zone quittée)
-		if (empty(s.dayStart) && !empty(old.dayStart) && !menuPos && !canRestart(me)) s.dayStart = old.dayStart;
-		const ds = s.dayStart ?? null;
-		if (!empty(ds) && !looseEq(ds, old.dayStart ?? null)) {
-			const dx = float(isObj(ds) ? ds.x : null), dy = float(isObj(ds) ? ds.y : null);
-			if (me.pos_at === null ? !(await startAllowed(ctx, me, dx, dy)) : Math.hypot(dx - me.px, dy - me.py) > 8) {
-				if (!ctx.flags.start_needs_dtc) await cheat(ctx, me, 'sauvegarde', 'Point de réveil déplacé à distance');   // sinon : zone de départ sans DTC, refusée sans note
-				s.dayStart = old.dayStart ?? null;
-			}
+		// Réveil du jour : noté par le serveur au départ (setWake, game/anticheat.mjs), celui du jeu ne le remplace jamais.
+		// Effacé par le menu « choisir » seulement, s'il peut repartir (nouveau jour, Dématérialisateur) ou s'il vient de choisir un
+		// nouveau départ autorisé (menuPos) : le Dématérialisateur vient d'être consommé juste au-dessus, canRestart serait faux et
+		// l'ancien réveil restait (noyé, on réapparaissait dans la zone quittée).
+		// Le serveur n'en a pas : celui du jeu, avant la première position s'il est près d'un lieu de départ autorisé (la page peut être
+		// rechargée entre les deux), ou à la toute première sauvegarde d'un compte, près de lui.
+		const ds = isObj(s.dayStart) ? s.dayStart : null;
+		if (!empty(old.dayStart)) s.dayStart = !ds && !empty(input.menu) && (menuPos || canRestart(me)) ? null : old.dayStart;
+		else {
+			const dx = float(ds?.x), dy = float(ds?.y), dz = float(ds?.z);
+			const good = ds && [dx, dy, dz].every(Number.isFinite) && (me.pos_at === null ? await startAllowed(ctx, me, dx, dy)
+				: me.state === null && Math.hypot(dx - me.px, dy - me.py) <= 8);
+			s.dayStart = good ? { x: dx, y: dy, z: Math.max(0, Math.min(32, dz)), d: me.pos_at === null ? parisDay() : me.start_day ?? parisDay() } : null;
 		}
 		// inventaire, kubes et zones découverts : ceux du serveur (le navigateur ne peut pas en inventer)
 		s.inv = invOut(await invGet(ctx, me));
@@ -110,6 +110,9 @@ export async function save(ctx) {
 		st.playTime = Math.min(float(st.playTime ?? 0), float(me.st_play) * 1.1 + 600);   // temps de jeu : celui du serveur, +10 % et 10 min de marge
 		st.drowned = Math.min(int(st.drowned ?? 0), me.st_drown);
 		st.burned = Math.min(int(st.burned ?? 0), Math.max(0, me.st_drown - st.drowned));   // le serveur compte noyades + lave ensemble
+		// Eau Vitale bue (récompenses « Buveur ») : comptée par la boutique (action buy), jamais par le jeu. Avant, la valeur envoyée
+		// était gardée : une sauvegarde avec waters = 10000 payait les trois récompenses d'un coup.
+		st.waters = int((isObj(old.stats) ? old.stats.waters : 0) ?? 0);
 		// kubes pris / posés, Coffres, mégakubes, jours de location : comptés par le serveur
 		st.taken = me.kubes_taken; st.placed = me.kubes_placed;
 		st.chests = me.chests_total; st.megakubes = me.mk_total;
@@ -120,11 +123,14 @@ export async function save(ctx) {
 		s.power = await energyPower(ctx, me);
 	}
 	s = fixState(s);
-	// position choisie dans le menu : remplace l'ancienne ; sinon seulement si le serveur n'en a pas encore
+	// position choisie dans le menu : remplace l'ancienne ; sinon seulement si le serveur n'en a pas encore, et pour un joueur là où une
+	// partie peut commencer (sinon un compte tout neuf se plaçait où il voulait : carte, zones à louer, chat d'ailleurs)
+	if (!admin && !menuPos && me.px === null && !(Number.isFinite(float(s.px)) && Number.isFinite(float(s.py)) && await startAllowed(ctx, me, float(s.px), float(s.py))))
+		s.px = s.py = s.pz = null;
 	const pos = menuPos ? 'px = ?, py = ?, pz = ?' : 'px = COALESCE(px, ?), py = COALESCE(py, ?), pz = COALESCE(pz, ?)';
 	const coord = v => v === undefined || v === null ? null : float(v);
 	await ctx.db.q(`UPDATE players SET state = ?, ${pos}, kubes_found = ?, power = ?, last_seen = CURRENT_TIMESTAMP WHERE id = ?`, [
-		jenc(s), coord(s.px), coord(s.py), coord(s.pz), vals(s.found ?? []).length, int(s.power ?? POWER), me.id]);
+		jencDb(s), coord(s.px), coord(s.py), coord(s.pz), vals(s.found ?? []).length, int(s.power ?? POWER), me.id]);
 	const pending = jdec(me.pending);
 	if (!empty(pending)) await ctx.db.q('UPDATE players SET pending = NULL WHERE id = ?', [me.id]);
 	let p = await ctx.db.one('SELECT * FROM players WHERE id = ?', [me.id]);
@@ -168,11 +174,13 @@ export async function poll(ctx) {
 		const walk = !correct && old && d < 50 ? d : 0;
 		const [acSql, acArgs] = acCols(me);
 		// temps de jeu compté par le serveur : le temps depuis la position d'avant (envoyée toutes les 2 s), 30 s au plus ; rien à
-		// l'ouverture du jeu (pos_at est alors vide). Placé avant pos_at = ... (MariaDB lit les colonnes déjà changées).
-		await ctx.db.q(`UPDATE players SET st_play = st_play + CASE WHEN pos_at IS NULL THEN 0 ELSE LEAST(30, GREATEST(0, EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP(3) - pos_at)))) END,
+		// l'ouverture du jeu (pos_at est alors vide), ni quand le joueur ne touche plus à rien depuis 5 min (idle, envoyé par le jeu).
+		// Placé avant pos_at = ... (MariaDB lit les colonnes déjà changées).
+		const idle = empty(input.idle) ? 0 : 1;
+		await ctx.db.q(`UPDATE players SET st_play = st_play + CASE WHEN pos_at IS NULL OR ? = 1 THEN 0 ELSE LEAST(30, GREATEST(0, EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP(3) - pos_at)))) END,
 			px = ?, py = ?, pz = ?, pa = ?, hide = ?, gfx = COALESCE(CAST(? AS SMALLINT), gfx), pos_at = CURRENT_TIMESTAMP(3), pos_last = CURRENT_TIMESTAMP(3), last_seen = CURRENT_TIMESTAMP,
 			vis_x = ?, vis_y = ?, vis_at = CURRENT_TIMESTAMP(3),
-			st_dist = st_dist + ?, st_tp = st_tp + ?, ${acSql} WHERE id = ?`, [x, y, z, ang, hide, gfx, x, y, walk, tpn, ...acArgs, me.id]);
+			st_dist = st_dist + ?, st_tp = st_tp + ?, ${acSql} WHERE id = ?`, [idle, x, y, z, ang, hide, gfx, x, y, walk, tpn, ...acArgs, me.id]);
 		center = [x, y];
 		// le relais n'affiche que près d'elle, et contrôle la vitesse avec v (realtime.mjs, speedOk)
 		if (!acExempt(me)) publish({ t: 'sp', pid: me.id, x: round(x, 2), y: round(y, 2), v: round(moveSpeed(me), 3), sm: SWIM_MAX * (bool(itemsOf(me).swimsuit) ? 2 : 1) });
@@ -234,8 +242,7 @@ export async function set(ctx) {
 	// admin : son énergie est comptée comme celle des autres, sauf avec l'option « Énergie illimitée » (envoyée par le jeu)
 	const adminInf = admin && !empty(input.inf);
 	const loot = [];
-	const claims = new Map();   // positions annoncées déjà vérifiées dans cette requête
-	let moved = null;           // dernière position annoncée acceptée : le joueur y est placé (claimMove)
+	let last = null;   // dernière position annoncée acceptée (plusieurs kubes sans bouger : vérifiée une fois) ; le joueur y est placé (claimTake)
 	const now = Date.now() / 1000;
 	let rate = Array.isArray(sess.get('rate')) ? sess.get('rate') : [now, 0];
 	if (now - rate[0] > 10) rate = [now, 0];
@@ -255,34 +262,35 @@ export async function set(ctx) {
 		let cur = 0;
 		if (admin && me._acTest) {   // admin en test de l'anti-triche : portée et cadence comme un joueur (pas les règles de l'inventaire)
 			const c = e.length >= 9 ? e.slice(6, 9).map(float) : null;
-			const gap = c ? await claimGap(ctx, me, c[0], c[1], c[2]) : Infinity;
+			const gap = c && c.every(Number.isFinite) ? await claimTake(ctx, me, c) : Infinity;
 			const far = c ? Math.sqrt((x + 0.5 - c[0]) ** 2 + (y + 0.5 - c[1]) ** 2 + (z - c[2]) ** 2) : Infinity;
 			if (gap > 0 || far > REACH) { refused.push([x, y, z, 'portee']); if (gap > 20 || far > REACH + 3) note('portee'); continue; }
-			moved = c;
 			if (++rate[1] > RATE_MAX) { refused.push([x, y, z, 'cadence']); note('cadence'); continue; }
 		}
 		if (!admin) {
-			// annulation (touche U) du dernier kube posé / pris, déjà vérifié par le serveur : le jeu l'autorise d'où que l'on soit
+			// annulation (touche U) du dernier kube posé / pris, déjà vérifié par le serveur (règles de pose non revues : un U après un
+			// kube posé sur un béton ou dans l'eau est accepté)
 			const key = `${x},${y},${z}`;
 			const isUndo = !chest && !!undoRec && undoRec[0] === key && undoRec[1] === b && time() - undoRec[2] < 60;
-			// portée : le jeu envoie sa position avec chaque kube ; elle doit être plausible (claimOk), et la case à REACH kubes au plus
-			if (!isUndo) {
-				const c = e.length >= 9 ? e.slice(6, 9).map(float) : null;
-				let gap = Infinity;
-				if (c) {
-					const ck = c.map(v => round(v)).join(',');
-					if (!claims.has(ck)) claims.set(ck, await claimGap(ctx, me, c[0], c[1], c[2]));
-					gap = claims.get(ck);
-				}
-				const far = c ? Math.sqrt((x + 0.5 - c[0]) ** 2 + (y + 0.5 - c[1]) ** 2 + (z - c[2]) ** 2) : Infinity;
-				if (gap > 0 || far > REACH) {
-					// refusé dans tous les cas ; noté seulement si c'est bien plus loin qu'un décalage du réseau : position annoncée à plus de
-					// 20 kubes de ce qui est accessible, ou case à plus de REACH + 3 kubes de ses pieds
-					refused.push([x, y, z, 'portee']);
-					if (gap > 20 || far > REACH + 3) note('portee');
-					continue;
-				}
-				moved = c;
+			// portée : le jeu envoie sa position avec chaque kube ; elle doit être plausible (claimTake), et la case à REACH kubes au plus.
+			// Annulation : à UNDO_REACH kubes au plus, au sol, comme dans le jeu (un ascenseur ou un Ressort fait monter bien plus haut
+			// sans qu'on s'éloigne). Sans ce contrôle, un jeu modifié annulait de n'importe où.
+			const c = e.length >= 9 ? e.slice(6, 9).map(float) : null;
+			let gap = Infinity;
+			if (c && c.every(Number.isFinite)) {
+				const ck = c.join(',');
+				gap = ck === last ? 0 : await claimTake(ctx, me, c);
+				if (gap <= 0) last = ck;
+			}
+			const reach = isUndo ? UNDO_REACH : REACH;
+			const far = !c ? Infinity : isUndo ? Math.hypot(x + 0.5 - c[0], y + 0.5 - c[1])
+				: Math.sqrt((x + 0.5 - c[0]) ** 2 + (y + 0.5 - c[1]) ** 2 + (z - c[2]) ** 2);
+			if (gap > 0 || far > reach) {
+				// refusé dans tous les cas ; noté seulement si c'est bien plus loin qu'un décalage du réseau : position annoncée à plus de
+				// 20 kubes de ce qui est accessible, ou case à plus de 3 kubes au-delà de la portée
+				refused.push([x, y, z, 'portee']);
+				if (gap > 20 || far > reach + 3) note('portee');
+				continue;
 			}
 			if (++rate[1] > RATE_MAX) { refused.push([x, y, z, 'cadence']); note('cadence'); continue; }
 			// ce qu'il y a vraiment dans la case (terrain d'origine généré par le serveur, ou modification d'un joueur)
@@ -291,7 +299,9 @@ export async function set(ctx) {
 			if (isUndo) {
 				// la case doit contenir encore ce que la dernière action y a mis ; un décalage n'est pas une triche (refus sans note)
 				const put = undoRec[3] ?? null;   // kube mis dans la case par l'action annulée (0 : c'était une prise)
-				if (cur !== put) { refused.push([x, y, z, 'annulation']); continue; }
+				// la case a changé depuis (autre joueur...) : l'action ne peut plus être défaite, elle est oubliée (le clic suivant dans
+				// cette case est une action normale, pas une annulation refusée pendant le reste de la minute)
+				if (cur !== put) { refused.push([x, y, z, 'annulation']); undoRec = null; continue; }
 				if (put !== 0 && (inv[put] ?? 0) >= bag) { refused.push([x, y, z, 'sac']); continue; }
 				if (put === 0 && (inv[b] ?? 0) < 1) why = 'inventaire';   // kube pris (Eau comprise) puis annulé : il doit être rendu
 			} else if (chest) {
@@ -356,6 +366,9 @@ export async function set(ctx) {
 			else { me.energy_used++; undoRec = [key, await worldBlock(ctx, x, y, z), time(), b]; }
 		}
 		await writeBlock(ctx, me, x, y, z, b);
+		// Coffre ouvert : la dernière action dans cette case (sa pose) ne peut plus être annulée. Sinon, dans la minute, prendre le
+		// kube sorti du Coffre (la case revient vide, comme avant la pose) était pris pour une annulation de la pose, et refusé.
+		if (chest && undoRec && undoRec[0] === `${x},${y},${z}`) undoRec = null;
 		if (!admin && (b || cur) !== B_WATER) dry = true;
 		if (chest) { chests++; loot.push([x, y, z, b]); }
 		// une annulation (touche U) défait l'action précédente : son compteur redescend
@@ -363,11 +376,7 @@ export async function set(ctx) {
 		else if (b === 0) taken++; else placed++;
 	}
 	sess.set('rate', rate);
-	// le joueur est là où il a dit être pour ces kubes (temps de jeu compté jusqu'ici, comme au polling : pos_at repart de maintenant)
-	if (moved && claimMove(me, moved)) {
-		await ctx.db.q(`UPDATE players SET st_play = st_play + LEAST(30, GREATEST(0, EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP(3) - pos_at)))),
-			px = ?, py = ?, pz = ?, pos_at = CURRENT_TIMESTAMP(3), ac_carry = ? WHERE id = ?`, [me.px, me.py, me.pz, me.ac_carry, me.id]);
-	}
+	await claimSave(ctx, me, dry);   // le joueur est là où il a dit être pour ces kubes
 	if (undoRec) sess.set('undo', undoRec); else sess.del('undo');
 	if (!admin) await invPut(ctx, me, inv);
 	// un kube posé ou pris à portée de main : il y a de quoi s'appuyer tout près, la distance loin de la terre repart de zéro
@@ -411,6 +420,7 @@ export async function mk(ctx) {
 	// pas de Dolmen dans une zone publique (zone de départ) ; les admins, si. Rien n'est changé : les 27 kubes restent.
 	if (res === B_DOLMEN && !me.is_admin && isPublicZone(Math.floor((ox + 1) / 32), Math.floor((oy + 1) / 32))) fail(DOLMEN_PUBLIC);
 	for (const [x, y, z] of cells) await writeBlock(ctx, me, x, y, z, 0);
+	forgetUndo(await ctx.session(), cells);
 	// Dolmen posé là où aucun autre ne révèle déjà la carte (5 x 5 zones autour) : des jetons, regardé avant de le poser
 	const won = res === B_DOLMEN && !(await dolmenNear(ctx, ox + 1, oy + 1)) ? int((await gameCfg(ctx)).dolmen_mk) : 0;
 	for (let k = 0; k < n; k++) await writeBlock(ctx, me, ox + 1, oy + 1, oz + k, res);
@@ -479,8 +489,8 @@ export async function dolmenDel(ctx) {
 
 // ============================================================ Dolmen touché : les zones autour (5 x 5) sont révélées sur la carte
 export async function dolmen(ctx) {
-	const me = await needMe(ctx);
-	playCheck(me, ctx.in);
+	const me = await lockMe(ctx, await needMe(ctx));   // deux Dolmens touchés au même instant : les zones du premier étaient perdues
+	playCheck(me, ctx.in, true);
 	const x = ctx.int('x'), y = ctx.int('y'), z = ctx.int('z');
 	// la distance d'abord, avant de lire la case : « trop loin » ne doit pas révéler s'il y a un Dolmen à cet endroit (sondage de la
 	// carte), ni faire générer une grande zone pour chaque point demandé. Position : celle envoyée avec l'action si elle est

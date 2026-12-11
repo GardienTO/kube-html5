@@ -3,7 +3,7 @@ import { fail } from '../core/context.mjs';
 import { jdec, jenc, int, bool, isObj, vals, trim, str, mbSubstr, tsSec, time, ymdhis } from '../core/values.mjs';
 import { RENT_OFFERS, EXILE_REACH, B_TELEPORT } from '../game/constants.mjs';
 import { activeRental, rentalRight, rentNear, canRent, rentalsFor, isPublicZone, exileReachOk, zoneAllows } from '../game/zones.mjs';
-import { specialOk, worldBlocks, writeBlock } from '../game/world.mjs';
+import { specialOk, worldBlocks, writeBlock, forgetUndo } from '../game/world.mjs';
 import { playCheck, actPos } from '../game/anticheat.mjs';
 import { needMe, lockMe, lockWorld, addTokens } from '../game/players.mjs';
 
@@ -32,6 +32,7 @@ export async function rent(ctx) {
 	const zx = ctx.int('zx'), zy = ctx.int('zy'), offer = ctx.str('offer', 10);
 	const o = Object.hasOwn(RENT_OFFERS, offer) ? RENT_OFFERS[offer] : null;
 	if (!o) fail('Offre inconnue.');
+	await lockWorld(ctx);   // une location à la fois : deux joueurs qui louaient la même zone au même instant payaient tous les deux
 	// nouvelle location : seulement sur place, depuis la zone ou une des 8 autour. Prolonger sa zone : d'où l'on veut. Vérifié AVANT
 	// tout le reste : de loin, la réponse est la même que la zone soit libre, louée ou publique (pas de sondage).
 	// Un joueur qui a le droit « Gérer » prolonge aussi la location, avec ses jetons : la zone reste à son locataire.
@@ -114,6 +115,7 @@ export async function exile(ctx) {
 		await ctx.db.q(RENT_UPSERT, [zx, zy, me.id, ymdhis(until), 1]);
 		await ctx.db.q('UPDATE players SET exiles_total = exiles_total + 1 WHERE id = ?', [me.id]);   // récompenses « Exils »
 	});
+	forgetUndo(await ctx.session(), cells);   // les Téléports retirés : U ne défait plus la pose du dernier
 	// pas de jours de location comptés pour les récompenses : l'exil ne donne pas « Jour de location » (Twinpedia)
 	return { ok: true, zone: [zx, zy], until: until * 1000, rentals: await rentalsFor(ctx, me, true) };
 }

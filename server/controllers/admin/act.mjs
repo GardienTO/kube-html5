@@ -76,6 +76,7 @@ export async function act(ctx, me) {
 		case 'admin':
 			if (self) fail('Vous ne pouvez pas changer votre propre rôle.');
 			await ctx.db.q('UPDATE players SET is_admin = ? WHERE id = ?', [ctx.int('on') ? 1 : 0, pid]);
+			publish({ t: 'relog', pid });   // temps réel : les droits d'avant ne restent pas
 			break;
 		case 'ban': {
 			if (self) fail('Vous ne pouvez pas vous bannir.');

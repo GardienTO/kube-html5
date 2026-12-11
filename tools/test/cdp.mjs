@@ -6,6 +6,7 @@
 //   {"nav": "http://localhost:8090/kube/carte", "after": 3000}   ouvrir une adresse (puis attendre, en ms)
 //   {"eval": "document.title", "timeout": 20000}                 évaluer du JavaScript dans la page et afficher le résultat
 //   {"click": {"x": 100, "y": 200}}, {"key": "Enter"}             clic, touche
+//   {"drag": {"from": {"x": 600, "y": 300}, "to": {"x": 300, "y": 280}}}   glisser bouton enfoncé (sélectionner du texte)
 //   {"mobile": {"width": 390, "height": 844}}                 se faire passer pour un téléphone (écran tactile), à mettre avant "nav"
 //   {"touch": [{"x": 70, "y": 700, "to": {"x": 70, "y": 650}}], "ms": 800}   doigts posés ensemble, glissés vers "to", levés après ms
 //      + "taps": [{"x": 200, "y": 800, "eval": "..."}]          ...et, pendant ce temps, un autre doigt touche ces points l'un après l'autre
@@ -14,7 +15,7 @@
 //   {"wait": 1000}                                               attendre
 //   {"shot": {"name": "carte", "clip": {...}}}                   capture d'écran (DOSSIER_DE_SORTIE/carte.png)
 // Navigateur : variable d'environnement BROWSER, sinon le premier trouvé parmi les emplacements habituels.
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 const [outDir, stepsFile] = process.argv.slice(2);
@@ -51,6 +52,13 @@ for (const s of steps) {
 		for (const type of ['mousePressed', 'mouseReleased']) await cmd('Input.dispatchMouseEvent', { type, x: s.click.x, y: s.click.y, button: 'left', clickCount: 1 });
 		await sleep(s.after || 500);
 	}
+	if (s.drag) {   // glisser bouton gauche enfoncé (sélection de texte...) : {"drag": {"from": {x, y}, "to": {x, y}, "steps": 12}}
+		const { from, to, steps: n = 12 } = s.drag, at = f => ({ x: from.x + (to.x - from.x) * f, y: from.y + (to.y - from.y) * f });
+		await cmd('Input.dispatchMouseEvent', { type: 'mousePressed', ...from, button: 'left', buttons: 1, clickCount: 1 });
+		for (let i = 1; i <= n; i++) { await cmd('Input.dispatchMouseEvent', { type: 'mouseMoved', ...at(i / n), button: 'left', buttons: 1 }); await sleep(16); }
+		await cmd('Input.dispatchMouseEvent', { type: 'mouseReleased', ...to, button: 'left', buttons: 0, clickCount: 1 });
+		await sleep(s.after || 300);
+	}
 	if (s.init) await cmd('Page.addScriptToEvaluateOnNewDocument', { source: s.init });
 	if (s.cookie) await cmd('Network.setCookie', s.cookie);   // {"name": "KUBESESS", "value": "...", "url": "http://localhost:8090/kube/"} : se connecter
 	if (s.mobile) {
@@ -83,5 +91,15 @@ for (const s of steps) {
 	}
 }
 ws.close();
-proc.kill();
+// fermer le navigateur lui-même : sous Windows, msedge.exe lancé ici n'est qu'un lanceur qui passe la main et se termine,
+// le tuer laissait Edge ouvert ; il gardait le port 9333 et l'essai suivant s'y branchait (avec la session de l'essai d'avant)
+try {
+	const { webSocketDebuggerUrl } = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
+	const bw = new WebSocket(webSocketDebuggerUrl);
+	await new Promise((ok, ko) => { bw.onopen = ok; bw.onerror = ko; });
+	bw.send(JSON.stringify({ id: 1, method: 'Browser.close' }));
+	for (let i = 0; i < 25; i++) { await sleep(200); try { await fetch(`http://127.0.0.1:${port}/json/version`); } catch { break; } }
+} catch { /* déjà fermé */ }
+if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(proc.pid), '/T', '/F'], { stdio: 'ignore' });
+else proc.kill();
 process.exit(0);

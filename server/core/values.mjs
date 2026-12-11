@@ -87,6 +87,9 @@ export function jdec(s, def = []) {
 	try { const v = JSON.parse(s); return v === null ? def : v; } catch { return def; }
 }
 export const jenc = v => JSON.stringify(v);
+// même chose sans les caractères que la base refuse en lisant du JSON (caractère nul, moitié d'émoji) : la sauvegarde d'un seul joueur
+// qui en contenait un faisait échouer le classement de tout le monde. « \\ » d'abord : une barre oblique écrite par le joueur reste
+export const jencDb = v => JSON.stringify(v).replace(/\\\\|\\u(?:0000|d[89a-f][0-9a-f]{2})/g, m => m === '\\\\' ? m : '');
 
 // dates de la base (TIMESTAMP en UTC, texte « 2026-12-03 10:00:00[.123] ») -> secondes Unix (entières, comme strtotime)
 export const tsSec = dt => dt ? Math.floor(Date.parse(dt.replace(' ', 'T') + 'Z') / 1000) : null;

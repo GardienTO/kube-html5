@@ -43,25 +43,42 @@ ok(s2.refused?.[0]?.[3] === 'portee', '2e prise encore 25 kubes plus loin, aussi
 const near = (await db.query('SELECT px, py, pz FROM players WHERE id = $1', [id])).rows[0];
 const s3 = await call('set', { play: r0.play, edits: [[Math.floor(near.px) + 2, Math.floor(near.py), 19, 0, 0, 0, near.px, near.py, 20]] });
 ok(s3.refused?.[0]?.[3] !== 'portee', 'prise normale à côté de soi : pas refusée pour la portée', s3.refused);
-// joueur normal : marche à 6 kubes/s, polling toutes les 2 s, prend un kube à côté de lui toutes les 0,3 s
+// joueur normal : marche à 6 kubes/s, polling toutes les 2 s, prend un kube à côté de lui toutes les 0,3 s. Il va et vient sur une
+// vraie île (Forêt d'Automne), les pieds sur le sol : au-dessus de la mer, 72 kubes d'affilée sont une triche (32 au plus à la nage)
 {
+	const c0 = new Ctx({}, null), L = 10;
+	let sol = null;   // L colonnes de terre à la suite : hauteur des pieds sur chacune
+	for (let k = 0; k < 8000 && !sol; k++) {
+		const X = -60 + (k % 80), Y = -130 + Math.floor(k / 80), hs = [];
+		for (let i = 0; i < L; i++) {
+			const w = await worldBlocks(c0, Array.from({ length: 31 }, (_, q) => [X + i, Y, q + 1]));
+			let h = 31;
+			while (h > 0 && !w.get(`${X + i},${Y},${h}`)) h--;
+			if (!h || [2, 54].includes(w.get(`${X + i},${Y},${h}`)) || (i && Math.abs(h + 1 - hs[i - 1]) > 2)) break;
+			hs.push(h + 1);
+		}
+		if (hs.length === L) sol = { X, Y, hs };
+	}
+	ok(!!sol, "un chemin de terre trouvé pour l'essai", sol && [sol.X, sol.Y]);
+	const ou = d => { const m = d % (2 * L - 2), u = 0.5 + (m < L - 1 ? m : 2 * L - 2 - m); return [sol.X + u, sol.Y + 0.5, sol.hs[Math.floor(u)]]; };
 	cookie = '';
 	const ps = 'Marche' + Math.random().toString(36).slice(2, 6);
 	await call('register', { pseudo: ps, pass: 'motdepasse123' });
 	const pid = (await db.query('SELECT id FROM players WHERE pseudo = $1', [ps])).rows[0].id;
 	const r = await call('play', { tz: -60 });
-	await db.query(`UPDATE players SET px = $1, py = $2, pz = $3, pos_at = now() AT TIME ZONE 'utc' WHERE id = $4`, [...P, pid]);
-	await call('poll', { rev: 0, play: r.play, pos: [...P, 0] });
-	let x = P[0], corr = 0, far = 0, n = 0;
+	await db.query(`UPDATE players SET px = $1, py = $2, pz = $3, pos_at = now() AT TIME ZONE 'utc' WHERE id = $4`, [...ou(0), pid]);
+	await call('poll', { rev: 0, play: r.play, pos: [...ou(0), 0] });
+	let d = 0, corr = 0, far = 0, n = 0;
 	const t0 = Date.now();
 	let lastPoll = t0;
 	while (Date.now() - t0 < 12000) {
 		await wait(300);
-		x += 6 * 0.3;
-		const s = await call('set', { play: r.play, edits: [[Math.floor(x) + 2, Math.floor(P[1]), 19, 0, 0, 0, x, P[1], 20]] });
+		d += 6 * 0.3;
+		const [x, y, z] = ou(d);
+		const s = await call('set', { play: r.play, edits: [[Math.floor(x) + 2, Math.floor(y), Math.min(31, z + 4), 0, 0, 0, x, y, z]] });
 		n++;
 		if (s.refused?.some(e => e[3] === 'portee')) far++;
-		if (Date.now() - lastPoll >= 2000) { lastPoll = Date.now(); const q = await call('poll', { rev: 1, play: r.play, pos: [x, P[1], 20, 0] }); if (q.correct) corr++; }
+		if (Date.now() - lastPoll >= 2000) { lastPoll = Date.now(); const q = await call('poll', { rev: 1, play: r.play, pos: [x, y, z, 0] }); if (q.correct) corr++; }
 	}
 	ok(far === 0 && corr === 0, `joueur normal qui marche en creusant : ${n} kubes, aucun refusé pour la portée, jamais corrigé`, { far, corr });
 	const cheats = (await db.query('SELECT kind, detail FROM cheat_log WHERE player_id = $1', [pid])).rows;

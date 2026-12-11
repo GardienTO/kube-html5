@@ -276,6 +276,12 @@ export async function writeBlock(ctx, me, x, y, z, b) {
 	ctx.rtEdit(me.id, x, y, z, b);
 	if (b === 0) await revealVeins(ctx, x, y, z);
 }
+// cases transformées par le serveur (mégakube, exil) : la dernière action (touche U) n'est plus annulable si elle porte sur l'une
+// d'elles. Sinon, dans la minute, prendre le kube obtenu là où était posé le 27e kube était pris pour une annulation, et refusé.
+export function forgetUndo(sess, cells) {
+	const u = sess.get('undo');
+	if (u && cells.some(([x, y, z]) => `${x},${y},${z}` === u[0])) sess.del('undo');
+}
 
 // Une case vient d'être vidée : les filons à côté, masqués dans ce que reçoit le jeu (voir server/gen/world.mjs), deviennent
 // visibles. On envoie leurs vrais kubes (toute la veine reliée) comme des modifications sans joueur : le jeu les applique comme

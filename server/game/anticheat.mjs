@@ -11,7 +11,8 @@ import crypto from 'node:crypto';
 import { cfg } from '../config.mjs';
 import { fail, Ctx } from '../core/context.mjs';
 import { publish } from '../realtime.mjs';
-import { jdec, jenc, int, float, bool, empty, isObj, vals, mbSubstr, sameName, tsSec, tsExact, time, ymd, parisDay } from '../core/values.mjs';
+import { jdec, jenc, jencDb, int, float, bool, empty, isObj, vals, mbSubstr, round, sameName, tsSec, tsExact, time, ymd, parisDay } from '../core/values.mjs';
+import { visRadius } from '../../src/js/vision.js';
 import {
 	B_FIXED, B_WATER, B_TELEPORT, B_JUMP, POWER, CHEST_LOOT, TP_CHAIN, MOVE_CARRY, ENERGY_SLACK, GLOVES_BONUS, BETON_DAILY,
 	WALK, RUN, MOVE_BANK, MOVE_DEBT, SWIM_MAX, AIR_POLLS, AIR_LEAP, CHEAT_WEIGHT, NOT_COLLECTABLE, START_ZONES, DTC_FREE, DTC_PAID,
@@ -31,6 +32,20 @@ export function itemsOf(me) {
 }
 const stateOf = me => { const s = jdec(me.state, {}); return isObj(s) ? s : {}; };
 const dayStartOf = me => { const d = stateOf(me).dayStart; return bool(d) && isObj(d) ? d : null; };
+// Réveil du jour : noté par le serveur au vrai départ (checkMove), avec le jour (d). Avant, il venait de la sauvegarde du jeu, à
+// n'importe quel moment : un jeu modifié le posait où il était, pour y revenir d'un coup ou y commencer la journée du lendemain.
+// Pas de sauvegarde encore (compte tout neuf) : c'est la première qui le donnera (action save).
+async function setWake(ctx, me, x, y, z) {
+	if (!isObj(jdec(me.state, null))) return;
+	const s = stateOf(me);
+	s.dayStart = { x: round(x, 2), y: round(y, 2), z: round(z, 2), d: parisDay() };
+	me.state = jencDb(s);
+	await ctx.db.q('UPDATE players SET state = ? WHERE id = ?', [me.state, me.id]);
+}
+// réveil d'aujourd'hui (sans jour noté : ancienne sauvegarde, il vaut pour la journée commencée)
+const wakeToday = (me, ds) => (ds.d ?? null) !== null ? ds.d === parisDay() : playedToday(me);
+// entre le départ et la première position reçue (2 s au plus), le joueur a pu marcher ou courir un peu
+const startSlack = me => 8 + moveSpeed(me) * 2.5;
 
 // contenu d'un Coffre, tiré par le serveur (jamais par le jeu, sinon un tricheur prendrait toujours le plus rare)
 export function chestRoll() {
@@ -42,7 +57,6 @@ export function chestRoll() {
 // Position annoncée par le jeu avec un kube posé / pris : plausible si elle est accessible depuis la dernière position connue du
 // serveur (marche, course avec les Baskets, marge de MOVE_CARRY), à l'arrivée d'un kube Téléport, au réveil du jour, ou — tant que
 // la partie n'a pas de position — à un lieu de départ autorisé. Sinon on pourrait prendre des kubes n'importe où.
-export async function claimOk(ctx, me, x, y, z) { return (await claimGap(ctx, me, x, y, z)) <= 0; }
 // de combien de kubes la position annoncée dépasse ce qui est accessible (0 : plausible ; Infinity : impossible quoi qu'il arrive).
 // Sert à distinguer un décalage du réseau (quelques kubes) d'une vraie triche (bien plus loin).
 // admin dispensé des contrôles, sauf en test de l'anti-triche (me._acTest, voir acTestOn dans players.mjs)
@@ -69,38 +83,110 @@ async function footing(ctx, x, y, z) {
 	for (const b of (await worldBlocks(ctx, cells)).values()) if (b !== 0) return true;
 	return false;
 }
+// secondes depuis la dernière position, CLAIM_AGE au plus (aux millisecondes : arrondie à la seconde, chaque envoi en offrait presque une)
+const claimAge = me => Math.max(0, Math.min(CLAIM_AGE, Date.now() / 1000 - tsExact(me.pos_at)));
 async function claimFlat(ctx, me, x, y, z) {
-	const age = Math.max(0, Math.min(CLAIM_AGE, Date.now() / 1000 - tsSec(me.pos_at)));
-	const max = moveSpeed(me) * age + 8 + Math.max(0, Math.min(MOVE_CARRY, acGet(me, 'carry')));
+	const age = claimAge(me), carry = acGet(me, 'carry');
+	// la marge (CLAIM_SLACK) est un crédit : utilisée, la réserve devient négative et il faut la rembourser avant de s'en resservir.
+	// Suite d'un même envoi (me._claims) : des kubes posés en marchant pendant que le réseau bloquait, toute la réserve peut servir
+	const max = Math.max(0, moveSpeed(me) * age + CLAIM_SLACK + (me._claims ? carry : Math.min(MOVE_CARRY, carry)));
 	const d = Math.hypot(x - me.px, y - me.py);
+	me._jump = false;
 	if (d <= max) return 0;
-	// vient d'arriver par un kube Téléport : à portée d'une chaîne de téléports (TP_CHAIN) depuis sa dernière position
-	if (d <= TP_CHAIN && await blockNear(ctx, B_TELEPORT, x, y, z, 1, 2, 1)) return 0;
+	// vient d'arriver par un kube Téléport, ou de se réveiller : pas une distance parcourue
+	me._jump = true;
+	if (await tpReach(ctx, me, x, y, z, age)) return 0;
 	const ds = dayStartOf(me);
-	if (ds && Math.hypot(x - float(ds.x), y - float(ds.y)) <= max) return 0;
+	if (ds && Math.hypot(x - float(ds.x), y - float(ds.y)) <= max + startSlack(me)) return 0;
+	me._jump = false;
 	return d - max;
+}
+// Arrivée sur un kube Téléport : y en a-t-il un assez près de la dernière position pour y être monté, et une suite de Téléports de
+// l'un à l'autre ? Mêmes règles que le jeu (doTeleport) : sur la même ligne, dans une des 6 directions, à moins de TP_STEP kubes.
+// Avant, un Téléport à l'arrivée suffisait : un jeu modifié sautait sur n'importe quel Téléport à 600 kubes de lui.
+const TP_STEP = 96, TP_HOPS = 8;
+async function tpReach(ctx, me, x, y, z, dt) {
+	if (me.px === null || Math.hypot(x - me.px, y - me.py) > TP_CHAIN || !(await blockNear(ctx, B_TELEPORT, x, y, z, 1, 2, 1))) return false;
+	const rows = await ctx.db.rows('SELECT gx, gy, addr FROM world_edits WHERE gx BETWEEN ? AND ? AND gy BETWEEN ? AND ? AND block = ? LIMIT 5000',
+		[...[me.px - TP_CHAIN, me.px + TP_CHAIN, me.py - TP_CHAIN, me.py + TP_CHAIN].map(v => Math.floor(v / 256)), B_TELEPORT]);
+	const tps = rows.map(([gx, gy, a]) => ({ p: [gx * 256 + (a & 255), gy * 256 + ((a >> 8) & 255), a >> 16], n: -1 }));
+	const lines = new Map(), keys = p => [`x${p[1]},${p[2]}`, `y${p[0]},${p[2]}`, `z${p[0]},${p[1]}`];
+	for (const t of tps) for (const k of keys(t.p)) { if (!lines.has(k)) lines.set(k, []); lines.get(k).push(t); }
+	const walk = moveSpeed(me) * dt + CLAIM_SLACK + Math.max(0, acGet(me, 'carry'));   // à pied jusqu'au premier
+	const there = p => Math.abs(p[0] - Math.floor(x)) <= 1 && Math.abs(p[1] - Math.floor(y)) <= 1 && p[2] >= Math.floor(z) - 2 && p[2] <= Math.floor(z) + 1;
+	const todo = tps.filter(t => Math.hypot(t.p[0] + 0.5 - me.px, t.p[1] + 0.5 - me.py) <= walk);
+	for (const t of todo) t.n = 0;
+	for (let i = 0; i < todo.length; i++) {
+		const t = todo[i];
+		if (t.n && there(t.p)) return true;
+		if (t.n < TP_HOPS) for (const k of keys(t.p)) for (const o of lines.get(k)) {
+			if (o === t || (o.n >= 0 && !(o.n === 0 && there(o.p)))) continue;
+			if (Math.abs(o.p[0] - t.p[0]) + Math.abs(o.p[1] - t.p[1]) + Math.abs(o.p[2] - t.p[2]) >= TP_STEP) continue;
+			if (there(o.p)) return true;
+			o.n = t.n + 1; todo.push(o);
+		}
+	}
+	return false;
 }
 // temps de marche accordé depuis la dernière position reçue (polling toutes les 2 s) : au-delà, le jeu n'a qu'à attendre le suivant
 const CLAIM_AGE = 10;
+const CLAIM_SLACK = 8;   // kubes d'avance au plus : retards du réseau
 // Position annoncée avec un kube posé ou pris, acceptée (claimGap) : le serveur y place le joueur et compte le trajet comme un
 // déplacement. Sans ça, la dernière position connue ne bougeait pas : un jeu modifié annonçait à chaque kube une position
 // « atteignable » près de la case visée sans jamais y aller, et prenait des kubes loin de lui. Maintenant il y est déplacé : sa
 // position suivante (polling, temps réel) part de là, et s'il n'y était pas, c'est un excès de vitesse.
-export function claimMove(me, c) {
-	if (acExempt(me) || me.pos_at === null || me.px === null) return false;
-	const dt = Math.max(0, Math.min(CLAIM_AGE, Date.now() / 1000 - tsSec(me.pos_at)));
-	// le trajet est pris sur la réserve de vitesse (vide au pire : la marge de claimGap couvre les retards du réseau)
-	const v = moveSpeed(me), bank = Math.min(v * MOVE_BANK, acGet(me, 'carry') + v * dt);
-	acSet(me, 'carry', Math.max(0, bank - Math.hypot(c[0] - me.px, c[1] - me.py)));
-	me.px = c[0]; me.py = c[1]; me.pz = c[2];
-	return true;
+// Dans l'ordre, chacune depuis la précédente : jugées toutes depuis la même, elles pouvaient partir dans toutes les directions.
+// Renvoie claimGap (0 ou moins : acceptée). claimSave écrit le résultat à la fin de la requête.
+export async function claimTake(ctx, me, c) {
+	const [x, y, z] = c, gap = await claimGap(ctx, me, x, y, z);
+	if (gap > 0 || acExempt(me)) return gap;
+	if (me.pos_at === null || me.px === null) {
+		// avant le premier envoi de position : c'est le départ de la partie, avec les mêmes contrôles
+		if (await checkPosition(ctx, me, x, y, z)) return 1;
+		me._from = { start: true };
+		[me.px, me.py, me.pz] = c;
+	} else {
+		const dt = claimAge(me);
+		me._from ??= { p: [me.px, me.py, me.pz], dt, jump: false };
+		if (me._jump) me._from.jump = true;
+		// le trajet est pris sur la réserve de vitesse (un peu négative au pire : voir claimFlat)
+		const v = moveSpeed(me), bank = Math.min(v * MOVE_BANK, acGet(me, 'carry') + v * dt);
+		acSet(me, 'carry', me._jump ? bank : Math.max(-CLAIM_SLACK, bank - Math.hypot(x - me.px, y - me.py)));
+		// plus haut que ses derniers pieds connus, sans rien dessous (en plein saut) : la hauteur connue reste, sinon il montait dans
+		// les airs d'un demi-saut à chaque envoi
+		if (me.pz === null || z <= float(me.pz) || await footing(ctx, x, y, z)) me.pz = z;
+		me.px = x; me.py = y;
+	}
+	me._claims = true;
+	me.pos_at = new Date().toISOString().slice(0, 23).replace('T', ' ');
+	return gap;
+}
+// Fin d'une requête avec des positions annoncées : la distance loin de la terre (nage) est comptée comme au polling, puis la position
+// est écrite. dry : un kube posé ou pris à portée de main, il y a de quoi s'appuyer tout près (la nage repart de zéro).
+export async function claimSave(ctx, me, dry = false) {
+	const f = me._from;
+	if (!f) return;
+	me._from = null;
+	if (dry) acSet(me, 'swim', 0);
+	else if (!f.start) {
+		const c = [me.px, me.py, me.pz];
+		[me.px, me.py, me.pz] = f.p; me._dt = f.dt;
+		[me.px, me.py, me.pz] = (await checkOffland(ctx, me, ...c, f.jump, false)) ?? c;
+	}
+	// temps de jeu compté jusqu'ici, comme au polling : pos_at repart de maintenant
+	const [acSql, acArgs] = acCols(me);
+	await ctx.db.q(`UPDATE players SET st_play = st_play + CASE WHEN pos_at IS NULL THEN 0 ELSE LEAST(30, GREATEST(0, EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP(3) - pos_at)))) END,
+		px = ?, py = ?, pz = ?, pos_at = CURRENT_TIMESTAMP(3), pos_last = CURRENT_TIMESTAMP(3), ${acSql} WHERE id = ?`, [me.px, me.py, me.pz, ...acArgs, me.id]);
 }
 // Position du joueur pour une action (Dolmen, mégakube, exil) : celle que le jeu envoie avec l'action (pos), si elle est plausible
-// (claimOk), sinon la dernière reçue par le serveur, qui peut dater de quelques secondes. null : aucune position connue.
+// (claimTake), sinon la dernière reçue par le serveur, qui peut dater de quelques secondes. null : aucune position connue.
 export async function actPos(ctx, me, input) {
 	const p = isObj(input.pos) ? vals(input.pos) : null;
 	const c = p && p.length >= 3 ? p.slice(0, 3).map(float) : null;
-	if (c && c.every(Number.isFinite) && await claimOk(ctx, me, c[0], c[1], c[2])) return c;
+	if (c && c.every(Number.isFinite) && (await claimTake(ctx, me, c)) <= 0) {
+		await claimSave(ctx, me);   // il y est : sinon on agissait de loin dans toutes les directions, sans bouger
+		return c;
+	}
 	return me.px === null ? null : [me.px, me.py, me.pz];
 }
 
@@ -149,6 +235,7 @@ export async function cheat(ctx, me, kind, detail, sev = 1) {
 	if (limit > 0 && score >= limit) {
 		await ctx.db.q('UPDATE players SET banned = 1 WHERE id = ?', [me.id]);
 		await ctx.db.q('INSERT INTO cheat_log (player_id, kind, detail) VALUES (?, ?, ?)', [me.id, 'banni', `Bannissement automatique (score ${score})`]);
+		publish({ t: 'kick', pid: me.id });   // temps réel coupé aussi, comme un bannissement par un admin
 	}
 }
 
@@ -280,7 +367,8 @@ export function resumeNear(me, x, y) {
 	return dtcLeftZone(me) === null && me.px !== null && bool(me.resume_ok) && Math.hypot(x - me.px, y - me.py) <= 8 + moveSpeed(me) * 2.5;
 }
 // lieux où une partie peut commencer : dernière position (le même jour), réveil du jour, zones de départ, zones louées (droit de dormir)
-// startNear : distance au centre d'une île de départ (la vision des joueurs, game/vision.mjs, est plus stricte que le départ)
+// startNear : distance au centre d'une île de départ (la vision des joueurs, game/vision.mjs, est plus stricte que le départ). Par défaut,
+// là où le jeu cherche le sol (findStart) : les tuiles à sa distance de vue, et le début de sa marche. Avant : 600 kubes.
 // le joueur a-t-il déjà joué aujourd'hui (jour du jeu, minuit heure de Paris) ? Une position reçue aujourd'hui : oui
 // journée commencée : un vrai départ a eu lieu aujourd'hui (start_day). Une partie commencée la veille qui continue après minuit
 // n'a pas encore commencé la journée : elle garde l'énergie de la veille, sans Eau Vital, jusqu'à un nouveau départ (jeu relancé)
@@ -306,14 +394,15 @@ export async function newStart(ctx, me) {
 	await ctx.db.q('UPDATE players SET start_day = ? WHERE id = ?', [me.start_day, me.id]);
 	await counters(ctx, me);
 }
-export async function startAllowed(ctx, me, x, y, startNear = 600) {
+export async function startAllowed(ctx, me, x, y, startNear = null) {
+	startNear ??= visRadius(Math.max(16, int((await gameCfg(ctx)).viewdist) || 96)) + 24 + startSlack(me);
 	const near = (ax, ay, d) => Math.hypot(x - ax, y - ay) <= d;
 	const g = jdec(me.tp_grant, null);   // téléportation accordée par l'administration : toujours permise
 	if (Array.isArray(g) && bool(g) && near(float(g[0]) * 32 + 16, float(g[1]) * 32 + 16, 40)) return true;
 	if (resumeNear(me, x, y)) return true;
 	const from = dtcLeftZone(me);   // zone quittée avec le Dématérialisateur, tant que le nouveau départ n'est pas choisi
 	const ds = dayStartOf(me);
-	if (from === null && ds && near(float(ds.x), float(ds.y), 8)) return true;
+	if (from === null && ds && wakeToday(me, ds) && near(float(ds.x), float(ds.y), startSlack(me))) return true;
 	let nfound = null;
 	// zones de départ : nouvelle partie (pas encore de position, ou nouveau jour), sinon seulement après un Dématérialisateur
 	const fresh = !!me.is_admin || me.px === null || !playedToday(me);
@@ -354,6 +443,17 @@ const MOVE_CAUGHT = 1.0;
 // nage : WALK x 0,3 x (1 + Palmes, 3 au plus), en diagonale, + 15 % de marge
 const SWIM_BANK = 3.0, SWIM_DEBT = 5.0, WB_NONE = -1000;
 export const swimSpeed = me => WALK * 0.3 * (1 + Math.min(3, int(itemsOf(me).fins ?? 0))) * SQRT2 * 1.03 * 1.15;
+// Connexion au temps réel avec un jeton signé (d : son contenu) : vaut-il encore ? Pas s'il a été banni depuis, n'est plus admin alors que
+// le jeton le dit, ou a ouvert une autre partie (le musée a son propre jeton, sans partie)
+export async function rtAllowed(d) {
+	const ctx = new Ctx({}, null);
+	try {
+		const p = await ctx.db.one('SELECT banned, is_admin, play_token FROM players WHERE id = ?', [int(d.pid)]);
+		return !!p && !bool(p.banned) && (!(d.inv || d.admin) || bool(p.is_admin)) && (d.w === 'museum' || (p.play_token ?? '') === String(d.play ?? ''));
+	} finally {
+		await ctx.close();
+	}
+}
 // Le temps réel (realtime.mjs, speedOk) fait le même calcul sur chaque position reçue (~10 par seconde), avec une réserve de 2 s
 // seulement : il signale ici un joueur trop rapide (r : { pid, play, x, y, d, t, max, v }), remis en arrière en 1 à 2 s.
 export async function rtTooFast(r) {
@@ -414,7 +514,7 @@ export async function rtTooFast(r) {
 function movePay(me, d, dt) {
 	const v = moveSpeed(me);
 	const bank = Math.min(v * MOVE_BANK, acGet(me, 'carry') + v * dt);
-	const ok = bank - d >= -MOVE_DEBT;
+	const ok = bank - d >= -Math.max(MOVE_DEBT, -acGet(me, 'carry'));   // réserve déjà négative (claimTake) : elle ne descend pas plus bas
 	acSet(me, 'carry', ok ? bank - d : bank);
 	return ok;
 }
@@ -423,7 +523,8 @@ const solid = b => b !== 0 && b !== B_WATER;
 // Loin de la terre : nage et vol comptés ensemble, depuis le dernier vrai sol (un kube qui n'est pas de l'eau, à côté ou jusqu'à
 // 3 niveaux plus bas). Trop : retour au dernier sol touché (safe_*), jamais à l'endroit atteint.
 // arrived : arrivée par un Téléport, un réveil... : la distance depuis la position d'avant ne compte pas
-async function checkOffland(ctx, me, x, y, z, arrived) {
+// polled : position du polling (toutes les 2 s) ; avec un kube posé ou pris, bien plus souvent, le temps en l'air n'est pas compté
+async function checkOffland(ctx, me, x, y, z, arrived, polled = true) {
 	const cx = Math.floor(x), cy = Math.floor(y), zf = Math.floor(z + 0.01);
 	const cells = [];
 	for (let k = Math.max(0, zf - 3); k <= Math.min(31, zf + 1); k++) for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) cells.push([cx + dx, cy + dy, k]);
@@ -437,6 +538,9 @@ async function checkOffland(ctx, me, x, y, z, arrived) {
 		if (ground || me.safe_x === null) { me.safe_x = x; me.safe_y = y; me.safe_z = z; }
 		return null;
 	}
+	// Ressort en dessous (rebonds sans fin, même sans jouer ; escalier de Ressorts) : un appui, comme pour le relais. Un rebond
+	// monte bien plus haut que les 3 niveaux regardés sous les pieds
+	if (await blockNear(ctx, B_JUMP, x, y, z, 3, 14, 0)) { acSet(me, 'air', 0); return null; }
 	if (arrived || me.px === null) return null;
 	// terre touchée en chemin, entre les deux positions (case du trajet ou ses 4 voisines) : le compte repart de zéro
 	const px = me.px, py = me.py, pz = me.pz;
@@ -481,7 +585,7 @@ async function checkOffland(ctx, me, x, y, z, arrived) {
 	}
 	acSet(me, 'wb', wb);
 	const swim = acGet(me, 'swim') + d;
-	const air = acGet(me, 'air') + (!water && (d > 1 || z - pz > 0.5) ? 1 : 0);
+	const air = acGet(me, 'air') + (polled && !water && (d > 1 || z - pz > 0.5) ? 1 : 0);
 	const max = SWIM_MAX * (bool(itemsOf(me).swimsuit) ? 2 : 1) * 1.15 + 5 + (air ? moveSpeed(me) / SQRT2 * AIR_LEAP : 0);
 	acSet(me, 'swim', swim); acSet(me, 'air', air);
 	// la distance se mesure entre deux positions, mal près des côtes (terre cherchée seulement dans les 3 x 3 cases autour) :
@@ -572,7 +676,8 @@ async function checkMove(ctx, me, x, y, z, tp) {
 		return done(me.px === null ? [...FOREST] : [me.px, me.py, Math.min(31, me.pz)]);
 	}
 	const last = me.pos_at ?? me.pos_last ?? null;
-	const dt = last === null ? 60 : Math.max(0.05, Math.min(60, Date.now() / 1000 - tsExact(last)));
+	// (sans minimum : 0,05 s offertes à chaque position, un jeu modifié en envoyait 100 par seconde et allait 5 fois trop vite)
+	const dt = last === null ? 60 : Math.max(0, Math.min(60, Date.now() / 1000 - tsExact(last)));
 	me._dt = dt;   // pour la vitesse dans l'eau (checkOffland)
 	// début de partie : seulement depuis un lieu autorisé
 	if (me.pos_at === null) {
@@ -583,21 +688,23 @@ async function checkMove(ctx, me, x, y, z, tp) {
 			if (ctx.flags.dtc_spent || me.dtc_from !== null) await ctx.db.q('UPDATE players SET dtc_until = 0, dtc_from = NULL WHERE id = ?', [me.id]);
 			acSet(me, 'carry', moveSpeed(me) * MOVE_BANK); acSet(me, 'swim', 0); acSet(me, 'air', 0);
 			me.safe_x = me.safe_y = me.safe_z = null;
+			const anew = !startedToday(me) || ctx.flags.dtc_spent || !dayStartOf(me);   // pas une suite de la journée
 			await newStart(ctx, me);
+			if (anew) await setWake(ctx, me, x, y, z);
 			return done(null, true);
 		}
 		// Dématérialisateur pas encore suivi d'un nouveau départ : on arrive sur une île de départ
-		if (dtcLeftZone(me) !== null) { await newStart(ctx, me); const [zx, zy] = START_ZONES[0]; return done([zx * 32 + 16.5, zy * 32 + 16.5, 31]); }
+		if (dtcLeftZone(me) !== null) { await newStart(ctx, me); const [zx, zy] = START_ZONES[0], p = [zx * 32 + 16.5, zy * 32 + 16.5, 31]; await setWake(ctx, me, ...p); return done(p); }
 		// zone de départ le même jour sans DTC : on reprend simplement à la dernière position
 		if (ctx.flags.start_needs_dtc) return done([float(me.px), float(me.py), float(me.pz)]);
 		// nouveau jour, mais le jeu a repris la position de la veille (page rechargée juste après le choix de la zone) : pas une
 		// triche, il va à la zone qu'il vient de choisir (réveil du jour)
 		const ds = dayStartOf(me);
 		const old = me.px !== null && !bool(me.resume_ok) && Math.hypot(x - me.px, y - me.py) <= 8 + moveSpeed(me) * 2.5;
-		if (old) { const back = ds && await startAllowed(ctx, me, float(ds.x), float(ds.y)) ? [float(ds.x), float(ds.y), float(ds.z)] : [...FOREST]; await newStart(ctx, me); return done(back); }
+		if (old) { const back = ds && await startAllowed(ctx, me, float(ds.x), float(ds.y)) ? [float(ds.x), float(ds.y), float(ds.z)] : [...FOREST]; await newStart(ctx, me); await setWake(ctx, me, ...back); return done(back); }
 		await cheat(ctx, me, 'depart', `Partie commencée à un endroit non autorisé (${Math.trunc(x)}, ${Math.trunc(y)})`);
 		// la dernière position si on peut la reprendre (même jour), sinon la Forêt d'Automne
-		if (me.px === null || !bool(me.resume_ok)) { await newStart(ctx, me); return done([...FOREST]); }
+		if (me.px === null || !bool(me.resume_ok)) { await newStart(ctx, me); await setWake(ctx, me, ...FOREST); return done([...FOREST]); }
 		return done([me.px, me.py, me.pz]);
 	}
 	const px = me.px, py = me.py, pz = me.pz;
@@ -606,19 +713,18 @@ async function checkMove(ctx, me, x, y, z, tp) {
 	// réveil après noyade / lave : le joueur a pu marcher depuis
 	const step = moveSpeed(me) * dt + MOVE_DEBT;
 	const wake = dayStartOf(me);
-	if (wake && dh > step && Math.hypot(x - float(wake.x), y - float(wake.y)) <= step) {
+	if (wake && dh > step && Math.hypot(x - float(wake.x), y - float(wake.y)) <= step + startSlack(me)) {
 		await ctx.db.q('UPDATE players SET st_drown = st_drown + 1 WHERE id = ?', [me.id]);   // réveil : noyade (ou lave) comptée par le serveur
 		return done(null, true);
 	}
 	const fast = !movePay(me, dh, dt);
 	if (!fast && dz <= dh + 8) return done(null);
 	// raisons légitimes d'un grand déplacement
-	if (dh <= TP_CHAIN && await blockNear(ctx, B_TELEPORT, x, y, z)) return done(null, true);   // arrivée sur un kube Téléport
+	if (await tpReach(ctx, me, x, y, z, dt)) return done(null, true);   // arrivée sur un kube Téléport
 	// téléport pris entre deux positions : un kube Téléport au point d'arrivée annoncé, à portée de téléports, puis un chemin normal
 	if (tp && tp.length >= 3) {
 		const [tx, ty, tz] = tp;
-		if (Math.hypot(tx - px, ty - py) <= TP_CHAIN && await blockNear(ctx, B_TELEPORT, tx, ty, tz, 1, 2, 1)
-			&& Math.hypot(x - tx, y - ty) <= max && z - tz <= Math.hypot(x - tx, y - ty) + 8) return done(null, true);
+		if (Math.hypot(x - tx, y - ty) <= max && z - tz <= Math.hypot(x - tx, y - ty) + 8 && await tpReach(ctx, me, tx, ty, tz, dt)) return done(null, true);
 	}
 	if (dz > 0 && !fast && await blockNear(ctx, B_JUMP, px, py, pz, 2, 2, 1)) return done(null);   // kube Ressort
 	// Ressort pris entre deux positions : il est alors sous le joueur, quelques niveaux plus bas

@@ -8,7 +8,7 @@ import { PASS_MIN } from '../game/constants.mjs';
 import { gameCfg, announceGet } from '../game/settings.mjs';
 import {
 	me, logIn, needMe, needMember, accountOut, avatarUrl, addTokens, hashPassword, verifyPassword, NO_PASSWORD,
-	guestCookieIssue, guestCookiePlayer, guestCookieClear,
+	guestCookieIssue, guestCookiePlayer, guestCookieClear, loginLimit, lockSignup,
 } from '../game/players.mjs';
 import { jpegData, jpegSize } from '../game/photos.mjs';
 import { notifCount } from '../game/notifs.mjs';
@@ -38,9 +38,10 @@ export async function register(ctx) {
 	if (etwinCfg()) fail('Les comptes se créent avec Eternaltwin.', 403);
 	const pseudo = ctx.str('pseudo', 20), pass = str(ctx.in.pass);
 	if (!PSEUDO_RE.test(pseudo)) fail('Pseudo invalide : 3 à 20 lettres, chiffres, - ou _.');
-	if (/^visiteur/i.test(pseudo)) fail('Ce pseudo est réservé : choisissez-en un autre.');
+	if (/^visiteur/i.test(pseudo) || /^mod[eéè]ration$/i.test(pseudo)) fail('Ce pseudo est réservé : choisissez-en un autre.');   // « Modération » : messages des admins au forum
 	if (mbLen(pass) < PASS_MIN) fail(`Le mot de passe doit faire au moins ${PASS_MIN} caractères.`);
 	const guest = await me(ctx);
+	await lockSignup(ctx);
 	if (await ctx.db.val('SELECT id FROM players WHERE LOWER(pseudo) = LOWER(?) AND id <> ?', [pseudo, guest?.id ?? 0])) fail('Ce pseudo est déjà pris.');
 	// nouveaux comptes (jetons de bienvenue) : 5 par connexion et par heure
 	if (!(guest && guest.is_guest) && await ctx.db.val("SELECT COUNT(*) FROM players WHERE last_ip = ? AND created_at > CURRENT_TIMESTAMP - INTERVAL '1' HOUR", [ctx.ip]) >= 5)
@@ -65,6 +66,7 @@ export async function guest(ctx) {
 	// partie de visiteur déjà commencée dans ce navigateur : on la reprend (après une déconnexion par exemple)
 	const g = await guestCookiePlayer(ctx);
 	if (g) { await logIn(ctx, g); return { ok: true, resumed: true }; }
+	await lockSignup(ctx);
 	if (await ctx.db.val("SELECT COUNT(*) FROM players WHERE is_guest = 1 AND last_ip = ? AND created_at > CURRENT_TIMESTAMP - INTERVAL '1' HOUR", [ctx.ip]) >= 5)
 		fail('Trop de parties de visiteur depuis votre connexion : créez plutôt un compte.', 429);
 	let pseudo;
@@ -81,11 +83,8 @@ export async function guest(ctx) {
 export async function login(ctx) {
 	// avec Eternaltwin, aucune autre connexion : un ancien compte se relie après la connexion Eternaltwin (etwinClaim)
 	if (etwinCfg()) fail('Connectez-vous avec Eternaltwin.', 403);
-	// essais limités : 10 échecs en 15 minutes par connexion, 30 par pseudo (sinon n'importe qui bloquait le compte d'un autre)
 	const pseudo = ctx.str('pseudo', 20);
-	if (await ctx.db.val("SELECT COUNT(*) FROM login_fails WHERE ip = ? AND at > CURRENT_TIMESTAMP - INTERVAL '15' MINUTE", [ctx.ip]) >= 10
-		|| await ctx.db.val("SELECT COUNT(*) FROM login_fails WHERE LOWER(pseudo) = LOWER(?) AND at > CURRENT_TIMESTAMP - INTERVAL '15' MINUTE", [pseudo]) >= 30)
-		fail('Trop d\'essais : réessayez dans un quart d\'heure.', 429);
+	await loginLimit(ctx, pseudo);
 	const p = await ctx.db.one('SELECT * FROM players WHERE LOWER(pseudo) = LOWER(?)', [pseudo]);
 	if (!p || !(await verifyPassword(str(ctx.in.pass), p.pass_hash))) {
 		await ctx.db.q('INSERT INTO login_fails (ip, pseudo) VALUES (?, ?)', [ctx.ip, pseudo]);

@@ -2,7 +2,8 @@
 //
 // Le serveur n'envoie le monde (tuiles, kubes posés / pris, autres joueurs) qu'autour d'une position qu'il accepte :
 //  - celle que le jeu annonce, si elle est atteignable à la vitesse du joueur depuis la dernière position acceptée (polling vérifié
-//    par l'anti-triche, ou demande de tuiles précédente : players.vis_x / vis_y / vis_at) ;
+//    par l'anti-triche, ou demande de tuiles précédente : players.vis_x / vis_y / vis_at). La distance prend du temps : vis_at avance
+//    d'autant, sinon la marge (VIS_LAG) repartait à chaque demande et des tuiles demandées à la chaîne parcouraient le monde entier ;
 //  - ou un endroit où il peut (re)commencer sa partie (startAllowed : réveil du jour, île de départ, zone où il peut dormir...) ;
 //  - sinon le point le plus proche de l'annonce qu'il a pu atteindre.
 // Rayon : la distance de vue réglée pour les joueurs dans l'admin (« Normale » : 96) + VIS_PAD. Un programme qui change la distance
@@ -33,15 +34,17 @@ export async function visCenter(ctx, me, claim) {
 	let base = null;   // [x, y, secondes depuis]
 	if (t.vis_x !== null && t.va !== null && (t.pa === null || float(t.va) < float(t.pa))) base = [float(t.vis_x), float(t.vis_y), float(t.va)];
 	else if (t.px !== null && t.pa !== null) base = [float(t.px), float(t.py), float(t.pa)];
-	let c = null;
+	let c = null, at = 0;   // at : secondes depuis lesquelles la position est comptée (négatif : marge déjà utilisée)
 	if (claim) {
-		const reach = base ? moveSpeed(me) * (Math.min(VIS_DT_MAX, Math.max(0, base[2])) + VIS_LAG) + VIS_SLACK : 0;
+		const v = moveSpeed(me), age = base ? Math.min(VIS_DT_MAX, base[2]) : 0;
+		const reach = base ? Math.max(0, v * (age + VIS_LAG) + VIS_SLACK) : 0;
 		const d = base ? Math.hypot(claim[0] - base[0], claim[1] - base[1]) : Infinity;
-		if (d <= reach || await startAllowed(ctx, me, claim[0], claim[1], START_NEAR)) c = claim;
-		else if (base) c = [base[0] + (claim[0] - base[0]) * reach / d, base[1] + (claim[1] - base[1]) * reach / d];
+		if (d <= reach) { c = claim; at = age - d / v; }
+		else if (await startAllowed(ctx, me, claim[0], claim[1], START_NEAR)) { c = claim; at = -VIS_LAG; }
+		else if (base) { c = [base[0] + (claim[0] - base[0]) * reach / d, base[1] + (claim[1] - base[1]) * reach / d]; at = age - reach / v; }
 	} else if (base) c = [base[0], base[1]];
 	if (c && (!base || Math.hypot(c[0] - base[0], c[1] - base[1]) > 0.5))
-		await ctx.db.q('UPDATE players SET vis_x = ?, vis_y = ?, vis_at = CURRENT_TIMESTAMP(3) WHERE id = ?', [c[0], c[1], me.id]);
+		await ctx.db.q('UPDATE players SET vis_x = ?, vis_y = ?, vis_at = CURRENT_TIMESTAMP(3) - ?::float * INTERVAL \'1\' SECOND WHERE id = ?', [c[0], c[1], at, me.id]);
 	return c;
 }
 

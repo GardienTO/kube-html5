@@ -18,6 +18,7 @@ const CAMERA_SIZES = { 1: [400, 300], 2: [800, 600], 3: [1024, 768] };
 // « J'aime » : sans ceux de l'auteur sur sa propre photo (refusés depuis le 2026-12-04 ; les anciens restent en base)
 const COUNTS = `(SELECT COUNT(*) FROM photo_likes l WHERE l.photo_id = ph.id AND l.player_id <> ph.player_id) AS likes,
 	(SELECT COUNT(*) FROM photo_comments c WHERE c.photo_id = ph.id AND c.hidden = 0) AS comments`;
+const THUMB_MAX = [200, 150];   // miniature : 100 x 75 envoyée par le jeu (une image annoncée en 65000 x 65000 bloquait le navigateur de ceux qui ouvrent la galerie)
 const thumbOf = id => `uploads/photos/${id}_t.jpg`;
 
 export async function photoAdd(ctx) {
@@ -31,8 +32,8 @@ export async function photoAdd(ctx) {
 		fail('Limite atteinte : 300 photos par 24 h, même supprimées. Réessayez plus tard.', 429);
 	const img = jpegData(ctx.in.img), thumb = jpegData(ctx.in.thumb);
 	if (!img || !thumb || img.length > 3_000_000 || thumb.length > 100_000) fail('Image invalide.');
-	const dim = jpegSize(img);
-	if (!dim || dim.w > size[0] || dim.h > size[1] || !jpegSize(thumb)) fail('Image invalide.');
+	const dim = jpegSize(img), tdim = jpegSize(thumb);
+	if (!dim || dim.w > size[0] || dim.h > size[1] || !tdim || tdim.w > THUMB_MAX[0] || tdim.h > THUMB_MAX[1]) fail('Image invalide.');
 	// la zone où est vraiment le joueur ; photo privée (touche P) : les coordonnées restent connues du serveur (modération) mais ne
 	// sont montrées à personne d'autre
 	const zx = me.px !== null ? Math.floor(me.px / 32) : ctx.int('zx'), zy = me.py !== null ? Math.floor(me.py / 32) : ctx.int('zy');

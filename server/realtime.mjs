@@ -22,6 +22,7 @@ const CHAT_NEAR = 48;    // kubes : le chat de zone arrive aussi aux joueurs pro
 // envoie au relais doivent en rester proches : un programme ne peut pas s'afficher n'importe où chez les autres.
 const ANCHOR_SLACK = 40;   // kubes de marge (retards, course)
 const ANCHOR_SPEED = 25;   // kubes par seconde depuis la dernière position du serveur
+const ANCHOR_AGE = 6;      // secondes comptées au plus : sans limite, un programme qui n'envoyait plus rien à l'API allait voir n'importe où
 
 // Vitesse en temps réel. Une réserve de kubes se remplit à la vitesse maximale du joueur (donnée par l'API avec chaque position
 // acceptée : marche ou course selon ses Baskets, en diagonale, + 3 %) et se vide de la distance parcourue entre deux positions.
@@ -89,6 +90,11 @@ let tooFast = null;
 // fn(r) : r.k = 'vitesse' { pid, play, x, y, d, t, max, v } (d kubes en t secondes, max : distance permise, v : vitesse maximale)
 // ou 'vol' { pid, play, x, y, z, air, rise } (secondes en l'air, kubes au-dessus du dernier sol)
 export function onTooFast(fn) { tooFast = fn; }
+// fn(d) -> vrai si ce jeton vaut encore (rtAllowed, game/anticheat.mjs) : pas banni depuis, toujours admin s'il l'était, même partie.
+// La signature seule ne suffisait pas : un jeton vaut 12 heures, un joueur banni se reconnectait avec le sien
+let allowed = null;
+export function onHello(fn) { allowed = fn; }
+const RT_SAME = 3;         // connexions au plus par compte et par monde (une reconnexion peut arriver avant la fin de l'ancienne)
 const report = r => { if (tooFast) Promise.resolve().then(() => tooFast(r)).catch(e => console.error('Kube temps réel (anti-triche) :', e.message)); };
 
 // secret des jetons : KUBE_RT_SECRET, sinon tiré du secret du monde, sinon au hasard (les jetons ne survivent alors pas à un
@@ -299,11 +305,24 @@ function checkMove(ws, st, x, y, z, s, ang) {
 // ---------------------------------------------------------------- WebSocket : joueurs
 export const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
 wss.on('connection', ws => {
-	let st = null;
+	let st = null, asked = false;
 	ws.alive = true;
 	ws.on('pong', () => { ws.alive = true; });
 	// connexion qui ne s'identifie pas (jeton) dans les 10 s : fermée
 	const timer = setTimeout(() => { if (st === null) ws.close(); }, 10000);
+	const enter = d => {
+		// une seule partie par compte et par monde (le musée ne coupe pas la partie normale)
+		const w = d.w || 'main', mine = [...clients].filter(([, o]) => o.id === +d.pid && o.w === w);
+		for (const [other, o] of mine) if (o.play !== d.play) kick(other);
+		for (const [other] of mine.slice(0, Math.max(0, mine.length + 1 - RT_SAME))) other.close();   // les plus anciennes
+		// near / editNear : autres joueurs et kubes posés / pris, seulement dans sa vision
+		const v = Math.max(0, +d.v || 0);
+		st = { id: +d.pid, n: String(d.pseudo).slice(0, 20), play: d.play, adm: d.admin ? 1 : 0, inv: d.inv ? 1 : 0, w,
+			near: v ? Math.min(NEAR, v + 16) : NEAR, editNear: v ? v + 8 : EDIT_NEAR,
+			x: null, y: 0, z: 0, a: 0, p: 0, s: 0, b: 0, dirty: false, seen: new Set(), act: 0 };
+		clients.set(ws, st);
+		send(ws, { t: 'welcome', id: st.id });
+	};
 	ws.on('message', (raw, isBinary) => {
 		if (isBinary || raw.length > 2000) return;
 		let m;
@@ -311,18 +330,13 @@ wss.on('connection', ws => {
 		if (!m || typeof m !== 'object') return;
 		const t = m.t;
 		if (st === null) {
+			if (asked) return;   // réponse de la base en attente
+			asked = true;
 			const d = t === 'hello' ? checkToken(String(m.token ?? '')) : null;
-			if (!d) { send(ws, '{"t":"denied"}'); ws.close(); return; }
-			// une seule partie par compte et par monde (le musée ne coupe pas la partie normale)
-			for (const [other, o] of clients)
-				if (o.id === +d.pid && o.w === (d.w || 'main') && o.play !== d.play) kick(other);
-			// near / editNear : autres joueurs et kubes posés / pris, seulement dans sa vision
-			const v = Math.max(0, +d.v || 0);
-			st = { id: +d.pid, n: String(d.pseudo).slice(0, 20), play: d.play, adm: d.admin ? 1 : 0, inv: d.inv ? 1 : 0, w: d.w || 'main',
-				near: v ? Math.min(NEAR, v + 16) : NEAR, editNear: v ? v + 8 : EDIT_NEAR,
-				x: null, y: 0, z: 0, a: 0, p: 0, s: 0, b: 0, dirty: false, seen: new Set(), act: 0 };
-			clients.set(ws, st);
-			send(ws, { t: 'welcome', id: st.id });
+			const no = () => { send(ws, '{"t":"denied"}'); ws.close(); };   // le jeu redemande un jeton
+			if (!d) { no(); return; }
+			Promise.resolve().then(() => allowed ? allowed(d) : true).catch(e => { console.error('Kube temps réel (connexion) :', e.message); return false; })
+				.then(ok => { if (ws.readyState === ws.OPEN) { if (ok) enter(d); else no(); } });
 			return;
 		}
 		if (t === 'act') {   // geste (pose / prise de kube) : relayé aux joueurs proches, 10 par seconde au plus
@@ -349,7 +363,7 @@ wss.on('connection', ws => {
 					// loin de la dernière position du serveur (Téléport : jusqu'au contrôle suivant) : pas montrée aux autres
 					if (anchors.has(st.id)) {
 						const [ax, ay, at] = anchors.get(st.id);
-						if (Math.hypot(x - ax, y - ay) > ANCHOR_SLACK + ANCHOR_SPEED * (now() - at)) return;
+						if (Math.hypot(x - ax, y - ay) > ANCHOR_SLACK + ANCHOR_SPEED * Math.min(ANCHOR_AGE, now() - at)) return;
 					}
 				}
 				Object.assign(st, u, { dirty: true });
@@ -447,6 +461,8 @@ export function publish(m) {
 	} else if (t === 'chatdel') {
 		const msg = JSON.stringify({ t: 'chatdel', id: m.id ?? null });
 		for (const ws of clients.keys()) send(ws, msg);
+	} else if (t === 'relog') {   // droits changés : connexion fermée, le jeu se reconnecte avec un jeton neuf
+		for (const [ws, c] of clients) if (c.id === m.pid) ws.close();
 	} else if (t === 'kick') {   // compte banni, ou Dématérialisateur utilisé (why = 'dtc') : déconnexion
 		const why = m.why === 'dtc' ? 'dtc' : null;
 		for (const [ws, c] of clients) if (c.id === m.pid) kick(ws, why);

@@ -11,7 +11,7 @@ import { grantConfigAdmins } from './game/admins.mjs';
 import { syncWorldFiles } from './game/world.mjs';
 import { autoSeedBeton } from './game/beton.mjs';
 import * as realtime from './realtime.mjs';
-import { rtTooFast } from './game/anticheat.mjs';
+import { rtTooFast, rtAllowed } from './game/anticheat.mjs';
 import { createApp } from './app.mjs';
 import { startMaintenance, stopMaintenance } from './maintenance.mjs';
 import { DIST } from './routes/site.mjs';
@@ -80,6 +80,7 @@ try {
 	process.exit(1);
 }
 realtime.onTooFast(rtTooFast);   // joueur trop rapide sur ses positions : anti-triche
+realtime.onHello(rtAllowed);     // jeton revérifié en base à chaque connexion
 realtime.start();
 startMaintenance();
 // sans accès au serveur (hébergé par Eternaltwin) : administrateurs de départ (KUBE_ADMINS), puis béton des zones de départ, une fois

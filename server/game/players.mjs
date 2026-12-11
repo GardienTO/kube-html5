@@ -53,24 +53,44 @@ export async function needAdmin(ctx) {
 // joueur relu sous son verrou : les requêtes envoyées en même temps pour un même compte (deux onglets, deux connexions) passent
 // l'une après l'autre et voient l'état à jour (sinon : kube posé deux fois, jetons doublés, récompense payée deux fois…)
 export async function lockMe(ctx, p) {
-	if (!(await ctx.lock('kube_p' + p.id))) fail('Serveur occupé : réessayez dans un instant.', 503);
+	await lockPlayer(ctx, p.id);
 	const r = await ctx.db.one('SELECT * FROM players WHERE id = ?', [p.id]);
 	if (r) r._acTest = await acTestOn(ctx, r);
 	return r;
+}
+// le verrou seul, sans relire le joueur
+export async function lockPlayer(ctx, id) {
+	if (!(await ctx.lock('kube_p' + id))) fail('Serveur occupé : réessayez dans un instant.', 503);
 }
 // monde partagé : deux joueurs qui prennent le même kube au même instant ne le gagnent plus tous les deux
 export async function lockWorld(ctx) {
 	if (!(await ctx.lock('kube_world'))) fail('Serveur occupé : réessayez dans un instant.', 503);
 }
-// anti-spam des messages (forum, forum de zone, commentaires) : un message toutes les sec secondes par joueur, vérifié en base
+// anti-spam des messages (forum, forum de zone, commentaires) : un message toutes les sec secondes par joueur, vérifié en base,
+// sous le verrou du joueur (sinon dix messages envoyés au même instant passaient tous)
 export async function throttle(ctx, me, table, sec = 15) {
 	if (me.is_admin) return;
+	await lockPlayer(ctx, me.id);
 	const last = ts(await ctx.db.val(`SELECT MAX(created_at) FROM ${table} WHERE player_id = ?`, [me.id]));
 	if (last !== null && Math.floor(Date.now() / 1000) - Math.floor(last / 1000) < sec) fail('Doucement ! Attendez quelques secondes avant d\'écrire à nouveau.', 429);
 }
 
 // ------------------------------------------------------------------ mots de passe (bcrypt, dans des threads à part)
 export { hashPassword, verifyPassword } from '../core/passwords.mjs';
+// essais limités : 10 échecs en 15 minutes par connexion, 30 par pseudo (sinon n'importe qui bloquait le compte d'un autre). Un essai à
+// la fois par connexion et par pseudo, jusqu'à la fin de la requête : envoyés au même instant, ils passaient tous avant d'être comptés
+export async function loginLimit(ctx, pseudo) {
+	const one = async name => { if (!(await ctx.lock(name))) fail('Serveur occupé : réessayez dans un instant.', 503); };
+	const much = () => fail('Trop d\'essais : réessayez dans un quart d\'heure.', 429);
+	await one('kube_login_ip ' + ctx.ip);
+	if (await ctx.db.val("SELECT COUNT(*) FROM login_fails WHERE ip = ? AND at > CURRENT_TIMESTAMP - INTERVAL '15' MINUTE", [ctx.ip]) >= 10) much();
+	await one('kube_login_nom ' + pseudo.toLowerCase());
+	if (await ctx.db.val("SELECT COUNT(*) FROM login_fails WHERE LOWER(pseudo) = LOWER(?) AND at > CURRENT_TIMESTAMP - INTERVAL '15' MINUTE", [pseudo]) >= 30) much();
+}
+// création de comptes : une à la fois par connexion (la limite par heure se compte en base)
+export async function lockSignup(ctx) {
+	if (!(await ctx.lock('kube_signup ' + ctx.ip))) fail('Serveur occupé : réessayez dans un instant.', 503);
+}
 // compte sans mot de passe utilisable (créé par Eternaltwin, ou visiteur) : aucune chaîne ne lui correspond
 export const NO_PASSWORD = '!';
 
