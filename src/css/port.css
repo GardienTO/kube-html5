@@ -315,13 +315,13 @@ img.heart { width: 11px; height: 11px; vertical-align: -1px; }
 .photoactions .like.on img { filter: none; }
 .forum a.user, .forum ul.msg a { color: #2d89c5; }
 .forum table.nicetable td.user a, .forum table.nicetable td.date a { color: #2d89c5; }
-/* sujets non lus (suivi par compte, server/controllers/forum.mjs), comme sur Muxxu : titre en gras (treaded_false), sujets lus en
-   gris (treaded_true : texte #8f8e8c, liens #6ca6c9) ; « +2 » discret à côté du nombre de réponses */
-.forum table.nicetable tr.unread td.title a.title { font-weight: bold; }
-.forum table.nicetable tr.treaded_true td { color: #8f8e8c; }
-.forum table.nicetable tr.treaded_true td a, .forum table.nicetable tr.treaded_true td a.title { color: #6ca6c9; font-weight: normal; }
+/* sujets non lus (suivi par compte, server/controllers/forum.mjs) : titre en gras et plus foncé ; sujets lus nettement plus pâles
+   (2026-12-11 : l'écart n'était pas assez voyant) ; « +2 » discret à côté du nombre de réponses */
+.forum table.nicetable tr.unread td.title a.title { font-weight: bold; color: #226fa3; }
+.forum table.nicetable tr.treaded_true td { color: #969593; }
+.forum table.nicetable tr.treaded_true td a, .forum table.nicetable tr.treaded_true td a.title { color: #72a3c5; font-weight: normal; }
 .forum table.nicetable tr.treaded_true:hover td.title a.title { color: #2d89c5; }
-.forum .fnew { margin-left: 4px; color: #2d89c5; font-size: 8pt; font-weight: bold; }
+.forum .fnew { margin-left: 4px; color: #226fa3; font-size: 8pt; font-weight: bold; }
 .forum ul.menuforum li.freadall { float: right; margin-right: 12px; line-height: 30px; font-size: 9pt; color: #686868; }
 .forum ul.menuforum li.freadall a { color: #2d89c5; }
 /* dans un sujet : trait « Nouveaux messages » et liseré doré sur les messages pas encore lus */
