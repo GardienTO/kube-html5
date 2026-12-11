@@ -2,7 +2,7 @@
 // refus), ou binaire pour les grandes zones du monde et la carte. Connexion Eternaltwin : GET <base>auth/etwin.
 import express from 'express';
 import pg from 'pg';
-import { Ctx, HttpError, Binary } from '../core/context.mjs';
+import { Ctx, HttpError, Binary, fail } from '../core/context.mjs';
 import { publish } from '../realtime.mjs';
 import { needAdmin } from '../game/players.mjs';
 import * as account from '../controllers/account.mjs';
@@ -26,6 +26,7 @@ import * as gifts from '../controllers/admin/gifts.mjs';
 import * as tools from '../controllers/admin/tools.mjs';
 import * as journal from '../controllers/admin/journal.mjs';
 import * as patchnotes from '../controllers/patchnotes.mjs';
+import * as pat from '../controllers/pat.mjs';
 
 // ------------------------------------------------------------------ actions
 const ADMIN = {
@@ -45,6 +46,8 @@ const ACTIONS = {
 	// comptes
 	me: account.meAction, register: account.register, guest: account.guest, login: account.login, logout: account.logout,
 	etwin_new: etwinNew, etwin_claim: etwinClaim,
+	// jetons d'accès personnels des applications (Ma page)
+	pat_list: pat.patList, pat_create: pat.patCreate, pat_revoke: pat.patRevoke,
 	rename: account.rename, avatar_set: account.avatarSet, avatar_remove: account.avatarRemove, password: account.password,
 	// partie
 	play: game.play, rt_museum: game.rtMuseum, rt_token: game.rtTokenAction, ac_test: game.acTest, save: game.save, poll: game.poll, set: game.set,
@@ -72,8 +75,10 @@ const ACTIONS = {
 	msg_delete: messages.msgDelete, msg_blocks: messages.msgBlocks, msg_report: messages.msgReport,
 };
 // chaque action admin qui change quelque chose est notée dans le journal des admins (admin_log)
+// (jamais avec un jeton d'accès personnel : seulement connecté au site)
 for (const [k, fn] of Object.entries(ADMIN)) ACTIONS['admin_' + k] = async ctx => {
 	const me = await needAdmin(ctx);
+	if (ctx.pat) fail('Réservé au site.', 403, { code: 'site_only' });
 	const target = await journal.adminTarget(ctx, k);
 	const out = await fn(ctx, me);
 	await journal.adminLog(ctx, me, k, target, out);

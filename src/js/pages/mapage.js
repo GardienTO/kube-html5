@@ -4,7 +4,7 @@ import { loadState, saveState, REWARDS, SHOP, resetAll, NOT_COLLECTABLE, COLLECT
 import { buildBlockTable } from '../blocks.js';
 import { drawKubeIcon } from '../ui.js';
 import { listPhotos, migrateOldPhotos } from '../photos.js';
-import { esc, kubeColor, fmtPts } from '../text.js';
+import { esc, kubeColor, fmtPts, dateTime } from '../text.js';
 // page d'un autre joueur (joueur?u=pseudo, même fichier) : comme la fiche d'origine, lisible par tous ; jamais sa position
 const otherName = new URLSearchParams(location.search).get('u');
 const other = otherName && otherName.toLowerCase() !== (loadWallet().pseudo || '').toLowerCase() ? otherName : null;
@@ -131,6 +131,39 @@ if (other ? onJoueur : !onJoueur && requireRegistered()) {
 		e.preventDefault();
 		sitePopup('<p>Retirer votre avatar ?</p>', [['Retirer', () => { api('avatar_remove').then(() => refreshAccount()).then(() => location.reload()); }], ['Annuler', null]]);
 	};
+	// jetons d'accès de l'application Kube (en ligne, compte inscrit) : création (montré une fois), liste, révocation
+	if (!P && net.logged && !w.guest) {
+		const box = document.getElementById('patbox'), tbl = document.getElementById('patlist');
+		const when = t => t ? dateTime(t) : 'jamais';
+		const draw = l => {
+			tbl.innerHTML = l.length ? '<tr><th>Appareil</th><th>Créé le</th><th>Dernière utilisation</th><th></th></tr>' + l.map(t =>
+				`<tr><td>${esc(t.name)}</td><td>${when(t.created)}</td><td>${when(t.used)}</td><td><a href="#" data-id="${t.id}">Révoquer</a></td></tr>`).join('')
+				: '<tr><td>Aucun jeton pour le moment.</td></tr>';
+		};
+		api('pat_list').then(r => { box.style.display = ''; draw(r.tokens); }).catch(() => {});
+		document.getElementById('patform').onsubmit = e => {
+			e.preventDefault();
+			api('pat_create', { name: document.getElementById('patname').value }).then(r => {
+				document.getElementById('patnew').style.display = '';
+				document.getElementById('pattoken').value = r.token;
+				document.getElementById('patname').value = '';
+				draw(r.tokens);
+			}, err => sitePopup(`<p>${esc(err.message)}</p>`));
+		};
+		document.getElementById('patcopy').onclick = () => {
+			const i = document.getElementById('pattoken');
+			i.select();
+			navigator.clipboard?.writeText(i.value).catch(() => document.execCommand('copy'));
+		};
+		tbl.onclick = e => {
+			const a = e.target.closest('a[data-id]');
+			if (!a) return;
+			e.preventDefault();
+			sitePopup('<p>Révoquer ce jeton ? L\'application qui l\'utilise sera déconnectée.</p>', [['Révoquer', () => {
+				api('pat_revoke', { id: +a.dataset.id }).then(r => draw(r.tokens), err => sitePopup(`<p>${esc(err.message)}</p>`));
+			}], ['Annuler', null]]);
+		};
+	}
 	// en ligne, le compte est sur le serveur : pas d'effacement depuis le navigateur
 	if (net.logged) document.getElementById('reset').style.display = 'none';
 	document.getElementById('reset').onclick = e => {
