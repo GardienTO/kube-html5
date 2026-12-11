@@ -1,6 +1,6 @@
 // Admin : cadeaux, des Kubes de Noël semés sur le vrai monde (pas le musée).
 // Chaque cadeau est posé au sol, sur la terre (jamais sur l'eau ni la lave), au hasard dans les zones [-R..R][-R..R] autour de
-// [0][0]. Le joueur le ramasse comme un kube : il entre dans son inventaire (et compte pour la collection, c'est le 77e kube).
+// [0][0] ; au choix, sur le dessus (feuillage des arbres compris) ou au sol, sous les arbres. Le joueur le ramasse comme un kube : il entre dans son inventaire (et compte pour la collection, c'est le 77e kube).
 // Les positions posées sont gardées (réglage « gifts ») : l'admin voit combien restent, et peut retirer ceux qui restent.
 import fs from 'node:fs';
 import crypto from 'node:crypto';
@@ -16,6 +16,8 @@ const radius = ctx => Math.max(0, Math.min(GIFT_RMAX, ctx.int('radius')));
 const randInt = (lo, hi) => crypto.randomInt(lo, hi + 1);
 const open = b => b !== 0 && b !== B_INVISIBLE;   // le kube vu d'en haut (les Mirages sont traversés)
 const wet = b => b === B_WATER || b === GIFT_LAVA;
+// arbres (bois, feuilles, lianes, glands) : traversés avec l'option « au sol, sous les arbres »
+const TREE = new Set([4, 5, 7, 8, 10, 11, 17, 19, 20, 22, 23, 25, 26, 27, 35, 36, 53]);
 
 // cadeaux posés encore au sol : [[x, y, z], …] dans l'ordre où ils ont été posés (une seule requête)
 async function giftsLeft(ctx, list) {
@@ -120,7 +122,8 @@ export async function giftsGen(ctx) {
 
 export async function giftsDrop(ctx, me) {
 	const R = radius(ctx), n = Math.max(1, Math.min(GIFT_NMAX, ctx.int('n')));
-	const avoid = !!ctx.in.avoidRented;
+	const avoid = !!ctx.in.avoidRented, under = !!ctx.in.under;
+	const seeThrough = b => !open(b) || (under && TREE.has(b));   // vide, Mirage, ou arbre traversé
 	await lockWorld(ctx);
 	const rented = new Set((await rentalsAll(ctx)).map(r => `${r.zx},${r.zy}`));
 	const placed = [], seen = new Set(), perZone = new Map();
@@ -153,7 +156,7 @@ export async function giftsDrop(ctx, me) {
 				for (const c of cs) {
 					const col = (c.x - bx * 256) | ((c.y - by * 256) << 8);
 					let bt = 0;
-					for (let z = 31; z >= 0; z--) { bt = t[col | (z << 16)]; if (open(bt)) break; }
+					for (let z = 31; z >= 0; z--) { bt = t[col | (z << 16)]; if (!seeThrough(bt)) break; }
 					if (wet(bt)) c.sea = true; else land.push([c, col]);
 				}
 				if (!land.length) continue;
@@ -164,9 +167,13 @@ export async function giftsDrop(ctx, me) {
 					let top = -1, tb = 0;
 					for (let z = 31; z >= 0; z--) {
 						const a = col | (z << 16), b = edits.get(a) ?? t[a];
-						if (open(b)) { top = z; tb = b; break; }
+						if (!seeThrough(b)) { top = z; tb = b; break; }
 					}
 					if (top < 1 || top >= 31) continue;
+					if (under) {   // sous un arbre : la place juste au-dessus du sol doit être vide (pas le tronc)
+						const a = col | ((top + 1) << 16), b = edits.get(a) ?? t[a];
+						if (b !== 0) continue;
+					}
 					if (wet(tb)) { c.sea = true; continue; }   // pas de cadeau sur l'eau ni dans la lave
 					if (tb === B_NOEL || tb === B_CHEST) continue;
 					c.z = top + 1;
@@ -186,7 +193,7 @@ export async function giftsDrop(ctx, me) {
 		for (const c of perZone.values()) hist[Math.min(3, c)]++;
 		const land = tries ? 1 - sea / Math.max(1, sea + placed.length) : 0;
 		last = {
-			at: time() * 1000, radius: R, asked: n, placed: placed.length, zones, zonesHit: perZone.size,
+			at: time() * 1000, radius: R, asked: n, under, avoidRented: avoid, placed: placed.length, zones, zonesHit: perZone.size,
 			maxPerZone: perZone.size ? Math.max(...perZone.values()) : 0, hist, landShare: round(land, 3),
 			spacing: placed.length ? Math.round(32 * Math.sqrt(zones / placed.length)) : null,
 			sample: placed.slice(0, 12).map(([x, y, z]) => [Math.floor(x / 32), Math.floor(y / 32), x, y, z]),

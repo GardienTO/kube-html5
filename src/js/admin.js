@@ -1036,7 +1036,7 @@ async function rewards() {
 // ================================================================== cadeaux : Kubes de Noël semés sur le vrai monde
 async function gifts() {
 	let info = await api('admin_gifts'), flash = '', result = info.last, busy = false;
-	const f = { radius: 20, n: 100, avoid: true };
+	const f = { radius: 20, n: 100, avoid: true, under: false };
 	// carte : vue du dessus de chaque zone (comme la carte du jeu), part de terre (pour la simulation), cadeaux au sol, semis simulé
 	let land = null, landR = -1, landLoading = false, sim = null, mapImg = null, colors = null;
 	let missing = 0, gen = null;   // grandes zones jamais générées dans le carré ; génération en cours : { done, total }
@@ -1179,8 +1179,11 @@ async function gifts() {
 		<div class="card">
 			<h2>Semer des cadeaux</h2>
 			<p>Périmètre : <input type="number" id="g-r" min="0" max="100" value="${f.radius}" style="width:70px"> zones autour de [0][0]
-				· Nombre : <input type="number" id="g-n" min="1" max="3000" value="${f.n}" style="width:80px">
-				· <label><input type="checkbox" id="g-avoid"${f.avoid ? ' checked' : ''}> éviter les zones louées</label></p>
+				· Nombre : <input type="number" id="g-n" min="1" max="3000" value="${f.n}" style="width:80px"></p>
+			<p>Où : <label><input type="radio" name="g-where" value="top"${f.under ? '' : ' checked'}> sur le dessus (feuillage des arbres compris)</label>
+				· <label><input type="radio" name="g-where" value="under"${f.under ? ' checked' : ''}> au sol, sous les arbres</label></p>
+			<p>Zones : <label><input type="radio" name="g-zones" value="free"${f.avoid ? ' checked' : ''}> non louées seulement</label>
+				· <label><input type="radio" name="g-zones" value="all"${f.avoid ? '' : ' checked'}> toutes, louées comprises</label></p>
 			<p class="muted" id="g-prev">${preview()}</p>
 			<p class="muted">Un grand périmètre peut prendre plusieurs minutes la première fois (le serveur génère les grandes zones jamais visitées).</p>
 			<canvas id="g-map" style="width:100%;max-width:560px;height:560px;display:block;border:1px solid var(--edge);border-radius:6px;margin:8px 0"></canvas>
@@ -1194,7 +1197,8 @@ async function gifts() {
 		${result ? `<div class="card">
 			<h2>Dernier semis${result.at ? ` <span class="muted">(${new Date(result.at).toLocaleString('fr-FR')})</span>` : ''}</h2>
 			<p><b>${fmt(result.placed)}</b> cadeau${result.placed > 1 ? 'x' : ''} posé${result.placed > 1 ? 's' : ''} sur ${fmt(result.asked)} demandé${result.asked > 1 ? 's' : ''}
-				dans les zones [${-result.radius}..${result.radius}] (${fmt(result.zones)} zones).
+				dans les zones [${-result.radius}..${result.radius}] (${fmt(result.zones)} zones)${result.under === undefined ? '' :
+					`, ${result.under ? 'au sol, sous les arbres' : 'sur le dessus'}, ${result.avoidRented ? 'zones non louées seulement' : 'toutes les zones'}`}.
 				${result.placed < result.asked ? '<br><span class="muted">Pas assez de terre libre trouvée : agrandissez le périmètre.</span>' : ''}</p>
 			<p>${fmt(result.zonesHit)} zones en ont reçu (au plus ${result.maxPerZone} dans une même zone)
 				· terre : ${Math.round((result.landShare || 0) * 100)} % des endroits tirés
@@ -1208,15 +1212,17 @@ async function gifts() {
 				(${fmt(info.placed - info.left)} ramassé${info.placed - info.left > 1 ? 's' : ''} ou disparu${info.placed - info.left > 1 ? 's' : ''})</p>
 			<div class="toolbar"><button class="ghost" id="g-clear"${info.left ? '' : ' disabled'}>Retirer ceux encore au sol</button></div>
 		</div>`;
-		const r = main.querySelector('#g-r'), n = main.querySelector('#g-n'), av = main.querySelector('#g-avoid'), pv = main.querySelector('#g-prev');
+		const r = main.querySelector('#g-r'), n = main.querySelector('#g-n'), pv = main.querySelector('#g-prev');
 		let landT = null;
 		const upd = () => {
-			f.radius = +r.value; f.n = +n.value; f.avoid = av.checked; pv.innerHTML = preview();
+			f.radius = +r.value; f.n = +n.value; f.avoid = main.querySelector('[name=g-zones]:checked').value === 'free';
+			f.under = main.querySelector('[name=g-where]:checked').value === 'under'; pv.innerHTML = preview();
 			sim = landR === Math.max(0, Math.min(100, Math.trunc(f.radius) || 0)) ? simulate() : null;
 			drawMap(); showSim();
 			clearTimeout(landT); landT = setTimeout(loadLand, 400);   // nouveau périmètre : la carte est recalculée
 		};
-		r.oninput = upd; n.oninput = upd; av.onchange = upd;
+		r.oninput = upd; n.oninput = upd;
+		for (const x of main.querySelectorAll('[name=g-zones], [name=g-where]')) x.onchange = upd;
 		main.querySelector('#g-showsim').onchange = drawMap;
 		main.querySelector('#g-resim').onclick = e => { e.preventDefault(); sim = simulate(); drawMap(); showSim(); };
 		drawMap(); showSim(); showGen();
@@ -1225,7 +1231,7 @@ async function gifts() {
 			upd();
 			busy = true; flash = ''; draw();
 			try {
-				result = await api('admin_gifts_drop', { radius: f.radius, n: f.n, avoidRented: f.avoid });
+				result = await api('admin_gifts_drop', { radius: f.radius, n: f.n, avoidRented: f.avoid, under: f.under });
 				flash = `<div class="msg ok">${fmt(result.placed)} cadeau${result.placed > 1 ? 'x' : ''} posé${result.placed > 1 ? 's' : ''} : les joueurs connectés les voient tout de suite.</div>`;
 			} catch (e) { flash = `<div class="msg">${esc(e.message)}</div>`; }
 			busy = false;
@@ -1278,7 +1284,7 @@ async function settings() {
 			<table class="list"><tr><th>Règle</th><th>Valeur</th><th class="num">D'origine</th></tr>
 			${row('Jetons de bienvenue', num('welcome', 0, 100000), D.welcome, 'donnés à chaque nouveau compte')}
 			${row('Bonus quotidien', num('bonus', 0, 100000), D.bonus, 'jetons du bouton « Recevoir », une fois par jour')}
-			${row('Bonus régulier', num('bonus5', 0, 100000), D.bonus5, 'jetons en plus du bonus quotidien, à chaque intervalle ci-dessous')}
+			${row('Bonus régulier', num('bonus5', 0, 100000), D.bonus5, 'jetons en plus du bonus quotidien, à chaque intervalle ci-dessous (0 = désactivé : bloc caché sur la page Jetons)')}
 			${row('Intervalle du bonus régulier', sel('bonus5h', EVERY), lab('bonus5h', EVERY), 'à heures fixes, heure de Paris (2 heures : 00h00, 02h00, 04h00…)')}
 			${row('Kubes par jour', num('energy', 1, 10000), D.energy, 'énergie : kubes pris ou posés par jour, sans les Gants de terrassier (+25 par niveau)')}
 			${row('Coffres par jour', num('chests', 0, 10000), D.chests, 'maximum de Coffres ouverts par joueur et par jour')}
