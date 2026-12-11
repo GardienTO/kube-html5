@@ -329,13 +329,13 @@ void main() { gl_Position = vec4(aPos, 0.0, 1.0); }`;
 // un niveau réduit de l'atlas (_atlasMips) : moyenne de 4 pixels, en nombres entiers
 const MIP_FS = `#version 300 es
 precision highp float; precision highp int;
-uniform highp sampler2D uTex; uniform int uLod;
+uniform highp sampler2D uTex;
 out vec4 outColor;
 void main() {
 	ivec2 p = ivec2(gl_FragCoord.xy) * 2;
 	ivec3 c = ivec3(0); int a = 0;
 	for (int k = 0; k < 4; k++) {
-		ivec4 s = ivec4(texelFetch(uTex, p + ivec2(k & 1, k >> 1), uLod) * 255.0 + 0.5);
+		ivec4 s = ivec4(texelFetch(uTex, p + ivec2(k & 1, k >> 1), 0) * 255.0 + 0.5);
 		c += s.rgb * s.a; a += s.a;
 	}
 	outColor = vec4(vec3(a > 0 ? c / a : ivec3(0)), float(a / 4)) / 255.0;
@@ -871,7 +871,9 @@ export class Renderer {
 		// texture atlas
 		this.tex = gl.createTexture();
 		gl.bindTexture(gl.TEXTURE_2D, this.tex);
-		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlasImage);
+		// place de tous les niveaux réservée d'avance : ajoutés un par un, les niveaux 2 à 4 sortaient faux sous Windows (Direct3D)
+		gl.texStorage2D(gl.TEXTURE_2D, this.maxLod + 1, gl.RGBA8, atlasImage.width, atlasImage.height);
+		gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, atlasImage);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
 		this.atlasW = atlasImage.width; this.atlasH = atlasImage.height;
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
@@ -908,23 +910,24 @@ export class Renderer {
 		gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
 		gl.bindVertexArray(this.quadVao);
 		gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+		let prev = this.tex;   // niveau précédent : l'atlas, puis une texture à part pour chaque niveau (on ne relit jamais celle qu'on remplit)
 		for (let lv = 1; lv <= this.maxLod; lv++) {
-			const w = this.atlasW >> lv, h = this.atlasH >> lv;
-			// dessiné dans une texture à part, puis copié : lire et écrire la même texture n'est pas sûr partout
-			const tmp = gl.createTexture();
+			const w = this.atlasW >> lv, h = this.atlasH >> lv, tmp = gl.createTexture();
 			gl.bindTexture(gl.TEXTURE_2D, tmp);
-			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+			gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
 			gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tmp, 0);
-			gl.bindTexture(gl.TEXTURE_2D, this.tex);
-			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, lv - 1);
+			gl.bindTexture(gl.TEXTURE_2D, prev);
 			gl.viewport(0, 0, w, h);
-			gl.uniform1i(M.u.uLod, lv - 1);
 			gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-			gl.texImage2D(gl.TEXTURE_2D, lv, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+			gl.bindTexture(gl.TEXTURE_2D, this.tex);
 			gl.copyTexSubImage2D(gl.TEXTURE_2D, lv, 0, 0, 0, 0, w, h);
-			gl.deleteTexture(tmp);
+			if (prev !== this.tex) gl.deleteTexture(prev);
+			prev = tmp;
 		}
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, this.maxLod);
+		gl.deleteTexture(prev);
+		gl.bindTexture(gl.TEXTURE_2D, this.tex);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST_MIPMAP_NEAREST);
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 		gl.deleteFramebuffer(fb); gl.deleteProgram(M.p);
