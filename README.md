@@ -99,8 +99,8 @@ serveur). `public/` et `build/` ne sont pas dans le dépôt : à reconstruire ap
   récompenses, noms officiels des kubes.
 - **Smileys** : ceux des forums Motion Twin et le :calim: de Muxxu, tirés de la même archive (`src/public/img/smile/`).
 - **Graphismes** : textures extraites de `client/gfx.swf` (`tools/extract.py`, `tools/atlas.py`) ; images du site
-  (`www/img`, `client/game_gfx`). Les petites images de la barre Muxxu (`src/public/img/muxxu/`) ne font pas partie de l'archive
-  sous licence : elles viennent du site d'origine via web.archive.org.
+  (`www/img`, `client/game_gfx`). Les petites images du site Muxxu (barre du haut, forum : `src/public/img/muxxu/`) ne font pas
+  partie de l'archive sous licence : elles viennent du site d'origine via web.archive.org.
 - **Pages** : reconstruites d'après le HTML et le CSS d'origine archivés sur web.archive.org et une vidéo de 2011.
 
 ## Ajouts du portage

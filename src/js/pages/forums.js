@@ -207,7 +207,9 @@ async function thread(id, page = +q.get('p') || 0) {
 	const t = await data.get(id);
 	if (!t) { root.innerHTML = head() + '<p class="text">Ce sujet n\'existe pas (ou plus).</p>'; return; }
 	const s = loadState();
-	const second = p => p.author === 'Modération' || p.admin ? 'Modérateur' : p.points !== undefined ? fmtPts(p.points) : '';   // points de récompenses (1 point pour 10 jetons d'une récompense obtenue)
+	const second = p => p.points !== undefined ? fmtPts(p.points) : '';   // points de récompenses (1 point pour 10 jetons d'une récompense obtenue), staff compris
+	// staff : étoile devant le pseudo, comme sur Muxxu (img/design/forum/admin.gif, alt « admin »)
+	const star = p => p.author === 'Modération' || p.admin ? '<img class="staff" src="img/muxxu/forum/admin.gif" alt="admin" title="Admin"> ' : '';
 	const builtin = net.online ? id < 0 : !!(t.faq || (t.sticky && t.author === 'Modération'));
 	const canDel = p => !builtin && ((p.author === me && !hasRolls(p.text)) || isAdmin) && (!t.sticky || isAdmin);
 	const canReply = me && !builtin && (!t.sticky || isAdmin);
@@ -230,7 +232,7 @@ async function thread(id, page = +q.get('p') || 0) {
 	<ul class="msg">${shown.map((p, j) => { const i = from + j; return `${i === firstNew && i > 0 ? '<li class="fnewsep" id="new"><span>Nouveaux messages</span></li>' : ''}<li class="${i % 2 ? 'even' : ''}${isNew(p) ? ' newpost' : ''}${i === target ? ' ftarget' : ''}" id="fp${i}"><div class="msgcont"><div class="separator">
 		<div class="header">
 			<div class="avatar40"><div class="corneravatar40"></div><img src="${p.author === 'Modération' ? 'favicon.ico' : p.avatar ? esc(p.avatar) : 'img/muxxu/basic/avatar.gif'}" alt=""></div>
-			<div class="writername"><div class="links"><p><a class="user" href="${userPage(p.author)}">${esc(p.author)}</a></p></div>
+			<div class="writername"><div class="links"><p>${star(p)}<a class="user" href="${userPage(p.author)}">${esc(p.author)}</a></p></div>
 				<p class="second">${second(p)}</p></div>
 			<p class="date">${p.date ? longDate(p.date) : ''}${p.edited ? ` <span class="edited" title="Modifié le ${longDate(p.edited)}">(modifié)</span>` : ''}${canDel(p) ? `<br><span class="postacts"><a href="#" data-edit="${i}">modifier</a> · <a href="#" data-del="${i}">effacer</a></span>` : ''}</p>
 		</div>
