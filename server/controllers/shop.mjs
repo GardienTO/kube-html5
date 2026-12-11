@@ -30,6 +30,7 @@ export async function historyPage(ctx) {
 export async function bonus5(ctx) {
 	const me = await needMe(ctx);
 	const cfg = await gameCfg(ctx), hours = int(cfg.bonus5h);
+	if (int(cfg.bonus5) <= 0) fail('Bonus régulier désactivé.');
 	const at = Number(me.bonus5_at) || 0;
 	if (bonus5Next(at, hours)) fail('Bonus pas encore disponible.');
 	// une seule fois, même avec deux requêtes en même temps

@@ -7,11 +7,12 @@ prefetch('defaults');
 await siteReady;
 if (requireRegistered()) {
 	siteChrome({ active: 'jetons' });
-	// en solo (sans serveur) : +100 chaque jour, +30 toutes les 2 heures
-	let every = 2, amount5 = 30;
+	// bonus régulier (réglage admin « Bonus régulier », 0 = désactivé) : bloc caché tant que le serveur ne l'annonce pas
+	let every = 2, amount5 = 0;
 	api('defaults').then(r => {
 		document.getElementById('bonusn').textContent = '+' + r.bonus;
 		if (r.bonus5 != null) document.getElementById('bonus5n').textContent = '+' + (amount5 = r.bonus5);
+		document.getElementById('pack5').style.display = amount5 > 0 ? '' : 'none';
 		if (r.bonus5h) { every = r.bonus5h; document.getElementById('bonus5t').textContent = every === 1 ? 'Toutes les heures' : `Toutes les ${every} heures`; }
 	}).catch(() => { });
 	// le bonus revient à minuit heure de Paris (le serveur compte de même) : en ligne, jour au format du serveur
@@ -86,7 +87,7 @@ if (requireRegistered()) {
 	document.getElementById('bonus5').onclick = e => {
 		e.preventDefault();
 		const w = loadWallet();
-		if (wait5(w)) return;
+		if (!(amount5 > 0) || wait5(w)) return;
 		if (net.logged) { api('bonus5').then(() => refreshAccount()).catch(() => { }).then(render); return; }
 		w.bonus5At = Math.floor(Date.now() / 1000);
 		w.tokens += amount5;

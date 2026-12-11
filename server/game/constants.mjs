@@ -20,7 +20,7 @@ export const PASS_MIN = 8;      // longueur minimale des nouveaux mots de passe 
 // Affichage : valeurs par défaut des joueurs qui n'ont pas fait leur propre choix (distance de vue et zoom : pour tous les non-admins).
 export const GAME_DEFAULTS = {
 	hd: false, players: true, names: true, mouse: false, fov: 0, viewdist: 96, zoom: '1',
-	welcome: 300, bonus: 100, bonus5: 30, bonus5h: 2, energy: 125, chests: 40, megakubes: 30,
+	welcome: 300, bonus: 100, bonus5: 0, bonus5h: 2, energy: 125, chests: 40, megakubes: 30,
 	// jetons : Dolmen posé (mégakube de Sombre) sans autre Dolmen dans les 5 x 5 zones autour ; Dolmen touché pour la 1re fois (pas les siens)
 	dolmen_mk: 5, dolmen_touch: 1,
 };
