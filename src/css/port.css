@@ -294,6 +294,8 @@ table.forum td.msg { text-align: left; vertical-align: top; }
 .forum table.nicetable td a.title { color: #2d89c5; }
 .forum ul.msg { list-style: none; }
 .forum ul.msg .contentforum { min-height: 60px; }
+/* message modifié : petite ligne discrète tout en bas du message */
+.forum ul.msg .contentforum .editnote { margin: 10px 0 0; font-size: 8pt; font-style: italic; color: #8a94a6; text-align: right; }
 .forum .forumreply { margin: 10px 0 0 0; }
 .forum .forumreply th { color: #2d89c5; letter-spacing: 0; vertical-align: top; padding-top: 6px; }
 .forum .forumreply textarea { width: 560px; height: 120px; }

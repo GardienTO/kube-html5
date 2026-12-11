@@ -271,9 +271,9 @@ async function thread(id, page = +q.get('p') || 0) {
 			<div class="avatar40"><div class="corneravatar40"></div><img src="${isMod(p) ? 'favicon.ico' : p.avatar ? esc(p.avatar) : 'img/muxxu/basic/avatar.gif'}" alt=""></div>
 			<div class="writername"><div class="links"><p>${star(p)}${who(p)}</p></div>
 				<p class="second">${second(p)}</p></div>
-			<p class="date">${p.date ? longDate(p.date) : ''}${p.edited ? ` <span class="edited" title="Modifié le ${longDate(p.edited)}">(modifié)</span>` : ''}${canDel(p) ? `<br><span class="postacts"><a href="#" data-edit="${i}">modifier</a> · <a href="#" data-del="${i}">effacer</a></span>` : ''}</p>
+			<p class="date">${p.date ? longDate(p.date) : ''}${canDel(p) ? `<br><span class="postacts"><a href="#" data-edit="${i}">modifier</a> · <a href="#" data-del="${i}">effacer</a></span>` : ''}</p>
 		</div>
-		<div class="contentforum" id="post${i}">${withMentions(formatPost(p.text, true, true, true), t.mentions).replace(/ici : aide\b/g, 'ici : <a href="aide">aide</a>')}</div>
+		<div class="contentforum" id="post${i}">${withMentions(formatPost(p.text, true, true, true), t.mentions).replace(/ici : aide\b/g, 'ici : <a href="aide">aide</a>')}${p.edited ? `<p class="editnote">Message modifié le ${longDate(p.edited)}</p>` : ''}</div>
 		<div class="clear"></div>
 	</div></div></li>`; }).join('')}</ul>
 	${pager(id, pg, nPages)}
