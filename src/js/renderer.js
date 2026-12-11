@@ -34,13 +34,18 @@ function invert(m) {
 
 // ------------------------------------------------------------------ faces
 // [dx,dy,dz, coins (x,y,z,u,v) x4, type d'ombrage (0 haut,1 bas,2 X,3 Y)]
+// coordonnées de texture du Flash (Render3D.addQuad, textures tournées de 180° au chargement par Level.load) : sur nos images
+// non tournées, u = 1 - (y sur les faces X, x sur les faces Y, le dessus et le dessous), v = 1 - (z sur les côtés, y dessus et
+// dessous). Les faces opposées ont la même correspondance, comme dans le Flash : sur deux côtés, l'image se voit en miroir.
+// Avant le 2026-12-11, le côté -X, le côté +Y, le dessus et le dessous étaient retournés par rapport au Flash (le « ? » des coffres
+// en miroir).
 const FACES = [
 	{ n: [1, 0, 0], s: 2, c: [[1, 0, 0, 1, 1], [1, 1, 0, 0, 1], [1, 1, 1, 0, 0], [1, 0, 1, 1, 0]] },
-	{ n: [-1, 0, 0], s: 2, c: [[0, 0, 0, 0, 1], [0, 0, 1, 0, 0], [0, 1, 1, 1, 0], [0, 1, 0, 1, 1]] },
-	{ n: [0, 1, 0], s: 3, c: [[0, 1, 0, 0, 1], [0, 1, 1, 0, 0], [1, 1, 1, 1, 0], [1, 1, 0, 1, 1]] },
+	{ n: [-1, 0, 0], s: 2, c: [[0, 0, 0, 1, 1], [0, 0, 1, 1, 0], [0, 1, 1, 0, 0], [0, 1, 0, 0, 1]] },
+	{ n: [0, 1, 0], s: 3, c: [[0, 1, 0, 1, 1], [0, 1, 1, 1, 0], [1, 1, 1, 0, 0], [1, 1, 0, 0, 1]] },
 	{ n: [0, -1, 0], s: 3, c: [[0, 0, 0, 1, 1], [1, 0, 0, 0, 1], [1, 0, 1, 0, 0], [0, 0, 1, 1, 0]] },
-	{ n: [0, 0, 1], s: 0, c: [[0, 0, 1, 0, 1], [1, 0, 1, 1, 1], [1, 1, 1, 1, 0], [0, 1, 1, 0, 0]] },
-	{ n: [0, 0, -1], s: 1, c: [[0, 0, 0, 0, 0], [0, 1, 0, 0, 1], [1, 1, 0, 1, 1], [1, 0, 0, 1, 0]] },
+	{ n: [0, 0, 1], s: 0, c: [[0, 0, 1, 1, 1], [1, 0, 1, 0, 1], [1, 1, 1, 0, 0], [0, 1, 1, 1, 0]] },
+	{ n: [0, 0, -1], s: 1, c: [[0, 0, 0, 1, 1], [0, 1, 0, 1, 0], [1, 1, 0, 0, 0], [1, 0, 0, 0, 1]] },
 ];
 for (const F of FACES) F.t = [0, 1, 2].filter(a => F.n[a] === 0);   // les deux axes dans le plan de la face
 
@@ -393,6 +398,10 @@ float HAZE(vec2 p) {
 	vec3 r = w.xyz / w.w;
 	return 1.0 - clamp(1.0 - dot(r, r) / uFogD2, 0.0, 1.0);
 }
+// kube « perdu » dans le brouillard : vu comme le ciel (nuages par-dessus, rayons qui passent). Seulement sur les tout derniers
+// pourcents : avant, l'île reste pleine et se fond dans le ciel sans nuages, comme le jeu d'origine (dès 80 %, on voyait les
+// nuages à travers les îles du fond)
+float DEEP(float h) { float t = smoothstep(0.95, 1.0, h); return t * t; }
 float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 vec3 sat(vec3 c, float s) { return mix(vec3(luma(c)), c, s); }
 float vignette(vec2 uv, float k) { vec2 d = uv - 0.5; return 1.0 - k * dot(d, d) * 2.2; }
@@ -409,7 +418,7 @@ vec3 bloom(vec2 p, float r, float th) {
 		// un kube presque effacé par le brouillard compte comme le ciel (sinon son halo différait de celui du ciel : une
 		// île au bout de la vue se voyait) ; partout ailleurs, l'image telle quelle
 		vec3 c = C(q);
-		if (!SKY(q)) c = mix(c, SKYO(q), smoothstep(0.8, 1.0, HAZE(q)));
+		if (!SKY(q)) c = mix(c, SKYO(q), DEEP(HAZE(q)));
 		b += max(c - th, 0.0);
 	}
 	return b / 24.0;
@@ -427,7 +436,7 @@ void main() {
 		float haze = isSky ? 1.0 : HAZE(p);
 		// nuages, étoiles : seulement sur le ciel, et sur un kube déjà presque effacé par le brouillard (sinon ils passaient à
 		// travers les îles du fond) ; avant, sur le kube, le ciel sans nuages
-		float deep = smoothstep(0.8, 1.0, haze);
+		float deep = DEEP(haze);
 		if (haze > 0.0) {
 			vec3 sc = skyDir(dir), sb = sc;
 			// nuages : bruit fractal projeté sur un plafond, qui défile ; éclairés par le soleil, plus sombres dessous
@@ -452,12 +461,12 @@ void main() {
 			// rayons X : le terrain en transparence devant le ciel s'est mélangé au ciel d'origine (SKYO) ; on garde cet écart
 			// par-dessus le nouveau ciel, sinon il disparaissait (en regardant en l'air, on ne voyait plus les arbres)
 			if (isSky) c = pow(aces(sc * uExp), vec3(1.0 / 2.2)) + (uXray == 1 ? c - SKYO(p) : vec3(0.0));
-			else c += (pow(aces(mix(sb, sc, deep) * uExp), vec3(1.0 / 2.2)) - pow(aces(sb * uExp), vec3(1.0 / 2.2))) * haze;
+			else c += (pow(aces(mix(sb, sc, deep) * uExp), vec3(1.0 / 2.2)) - pow(aces(sb * uExp), vec3(1.0 / 2.2))) * deep;
 		}
 		if (uSunScreen.z > 0.0) {
 			vec2 sp = uSunScreen.xy, dv = (sp - p) / 48.0;
 			float acc = 0.0, wgt = 1.0;
-			for (int i = 0; i < 48; i++) { acc += wgt * smoothstep(0.8, 1.0, HAZE(p + dv * float(i))); wgt *= 0.965; }   // un kube presque effacé laisse passer les rayons
+			for (int i = 0; i < 48; i++) { acc += wgt * DEEP(HAZE(p + dv * float(i))); wgt *= 0.965; }   // un kube presque effacé laisse passer les rayons
 			acc /= 26.0;
 			float fall = exp(-length((p - sp) / uSize.y) * 1.6);
 			// teinte du soleil ; soleil réglé à 0 (panneau Lumière) : pas de rayons (normalize d'un vecteur nul donnait NaN, écran noir)
