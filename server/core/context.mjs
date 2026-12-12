@@ -2,6 +2,7 @@
 // (réglages, zones louées... lus une seule fois par requête) et kubes modifiés à envoyer au temps réel à la fin.
 import { Db } from './db.mjs';
 import * as sessions from './session.mjs';
+import { bearer, patOpen } from './pat.mjs';
 import { acquire, release } from './locks.mjs';
 import { int, str, trim, mbSubstr } from './values.mjs';
 import { cleanText } from '../game/insultes.mjs';
@@ -31,6 +32,7 @@ export class Ctx {
 		this.rtBy = 0;
 		this.held = [];         // verrous tenus
 		this.sess = undefined;  // session, lue au premier besoin
+		this.pat = null;        // jeton d'accès personnel (en-tête Authorization: Bearer) à la place du cookie : { pid, tokenId… }
 		this.meDone = false;
 		this.mePlayer = null;
 	}
@@ -47,8 +49,15 @@ export class Ctx {
 		else this.res.cookie(name, value, opts);
 	}
 
+	// session du cookie, ou celle du jeton d'accès personnel (core/pat.mjs) s'il y a un en-tête Authorization: Bearer (jeton faux : 401)
 	async session() {
-		if (this.sess === undefined) this.sess = await sessions.open(this.db, this.cookie(sessions.COOKIE));
+		if (this.sess === undefined) {
+			const tok = bearer(this.req);
+			if (tok !== null) {
+				this.pat = await patOpen(this.db, this.ip, tok);
+				this.sess = sessions.patSession(this.pat);
+			} else this.sess = await sessions.open(this.db, this.cookie(sessions.COOKIE));
+		}
 		return this.sess;
 	}
 

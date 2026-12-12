@@ -34,6 +34,7 @@ export class Session {
 		this.vol = entry ? entry.vol : {};
 		this.regen = false;
 		this.destroyed = false;
+		this.pat = false;            // session d'un jeton d'accès personnel : jamais enregistrée, jamais de cookie
 	}
 	get(k) { return VOLATILE.has(k) ? this.vol[k] : this.data[k]; }
 	set(k, v) { if (VOLATILE.has(k)) this.vol[k] = v; else this.data[k] = v; }
@@ -70,8 +71,19 @@ export async function open(db, token) {
 	return new Session(e, token);
 }
 
+// session d'un jeton d'accès personnel (core/pat.mjs) : le joueur du jeton, et ses données volatiles (undo, rate) gardées en
+// mémoire avec le jeton
+export function patSession({ pid, sv, vol }) {
+	const s = new Session(null);
+	s.data = { pid, sv };
+	s.vol = vol;
+	s.pat = true;
+	return s;
+}
+
 // enregistre la session à la fin de la requête ; cookie(valeur | null) pose ou efface le cookie
 export async function commit(db, s, cookie) {
+	if (s.pat) return;
 	if (s.destroyed) {
 		if (s.entry) { mem.delete(s.entry.id); await db.q('DELETE FROM sessions WHERE id = ?', [s.entry.id]); }
 		if (s.token) cookie(null);

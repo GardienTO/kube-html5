@@ -946,3 +946,13 @@ ul.pseudoComplete li.hint { cursor: default; font-size: 7pt; color: #999; paddin
 .chatcols button.rainbow { background: conic-gradient(#ff7a7a, #ffc933, #7dffa0, #4ff0e0, #6aa8ff, #b28cff, #ff8ad8, #ff7a7a); animation: none;
 	color: #000; -webkit-background-clip: border-box; background-clip: border-box; }   /* .rainbow découpe le fond dans le texte : le cadenas devenait invisible */
 .ptsline { display: inline-flex; align-items: center; }
+
+/* Ma page : jetons d'accès de l'application Kube */
+.patnote { font-size : 9pt; margin : 4px 0 8px; }
+.patform, .patnew { margin : 6px 0; }
+.patform input, .patnew input { width : 380px; padding : 3px; font-size : 9pt; }
+.patnew input { font-family : monospace; }
+.button.patbtn { display : inline-block; width : auto; padding : 0 10px; margin : 0 0 0 6px; cursor : pointer; }
+.pattable { font-size : 9pt; border-collapse : collapse; margin-top : 8px; }
+.pattable th { text-align : left; }
+.pattable td, .pattable th { padding : 2px 10px 2px 0; }

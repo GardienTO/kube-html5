@@ -1,24 +1,27 @@
 // Joueur automatique pour tester le temps réel (Node 22 : fetch et WebSocket intégrés) :
 //   node tools/test/rt_bot.mjs [--site http://localhost:8090/kube/] <pseudo> <mot de passe> <x> <y> <z> [secondes]
+//   node tools/test/rt_bot.mjs [--site URL] --token <jeton d'accès> <x> <y> <z> [secondes]   (jeton d'accès personnel, docs/PAT.md)
 // Il se connecte (pseudo + mot de passe : site sans Eternaltwin), tourne en rond autour de (x, y), écrit dans le chat, pose puis
 // reprend un kube, et affiche ce qu'il reçoit du relais (ps : positions des autres, chat, e : kubes modifiés...).
 const args = process.argv.slice(2);
 let site = 'http://localhost:8090/kube/';
 if (args[0] === '--site') { site = args[1].replace(/\/?$/, '/'); args.splice(0, 2); }
+let bearer = null;
+if (args[0] === '--token') { bearer = args[1]; args.splice(0, 2, 'jeton', '-'); }
 const [pseudo, pass, cx, cy, cz, secs = 20] = args.map((v, i) => i >= 2 ? +v : v);
 if (!pseudo || !pass || !Number.isFinite(cz)) { console.error('usage : node tools/test/rt_bot.mjs [--site URL] PSEUDO PASS X Y Z [SECONDES]'); process.exit(1); }
 
 let cookie = '';
 async function api(a, data = {}) {
 	const r = await fetch(`${site}api/${a}`, { method: 'POST', body: JSON.stringify(data),
-		headers: { 'X-Kube': '1', 'Content-Type': 'application/json', Cookie: cookie } });
+		headers: { 'X-Kube': '1', 'Content-Type': 'application/json', ...(bearer ? { Authorization: 'Bearer ' + bearer } : { Cookie: cookie }) } });
 	for (const c of r.headers.getSetCookie()) { const kv = c.split(';')[0]; const k = kv.split('=')[0]; cookie = [...cookie.split('; ').filter(x => x && !x.startsWith(k + '=')), kv].join('; '); }
 	const txt = await r.text();
 	try { return JSON.parse(txt); } catch (e) { throw new Error(`${a} : réponse illisible : ${txt.replace(/<[^>]*>/g, "").slice(0, 300)}`); }
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-console.log(pseudo, 'login', JSON.stringify(await api('login', { pseudo, pass })));
+if (!bearer) console.log(pseudo, 'login', JSON.stringify(await api('login', { pseudo, pass })));
 const p = await api('play', { tz: -60 });
 if (!p.rt) { console.error(pseudo, 'pas de jeton temps réel', JSON.stringify(p).slice(0, 200)); process.exit(1); }
 const play = p.play;
