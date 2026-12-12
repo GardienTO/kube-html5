@@ -326,6 +326,18 @@ if (requireRegistered()) {
 					game.save();
 					game.ui.notice(`Vous recevez ${n} kube${n > 1 ? 's' : ''} ${game.blocks[id].label} !`);
 				};
+				// kubes retirés de l'inventaire (admin) : le nombre choisi, ou tous ceux qu'il a s'il en a moins
+				document.getElementById('opt-kube-take').onclick = e => {
+					e.preventDefault();
+					if (!isAdmin) return;
+					const id = +kubeSel.value, n = Math.max(1, Math.min(999, Math.floor(+document.getElementById('opt-kube-n').value) || 0));
+					const had = game.state.inv[id] || 0, k = Math.min(had, n);
+					if (!k) { game.ui.warning(`Vous n'avez aucun kube ${game.blocks[id].label}.`); return; }
+					if (had - k) game.state.inv[id] = had - k; else delete game.state.inv[id];
+					game.ui.redraw();
+					game.save();
+					game.ui.notice(`${k} kube${k > 1 ? 's' : ''} ${game.blocks[id].label} retiré${k > 1 ? 's' : ''} de votre inventaire.`);
+				};
 				document.getElementById('opt-give').onclick = e => {
 					e.preventDefault();
 					const n = Math.floor(+document.getElementById('opt-tokens').value);

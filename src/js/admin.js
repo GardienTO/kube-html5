@@ -243,6 +243,17 @@ const ACTIVITY = [['day', '24 h'], ['week', 'Actifs 7 j'], ['month', 'Actifs 30 
 const badges = p => `${p.score ? `<span class="badge banned" title="Score anti-triche">⚠ ${p.score}</span>` : ''}${p.guest ? '<span class="badge">visiteur</span>' : ''}${p.online ? '<span class="badge online">en ligne</span>' : ''}${p.admin ? '<span class="badge admin">admin</span>' : ''}${p.banned ? '<span class="badge banned">banni</span>' : ''}`;
 
 // fiche d'un joueur, avec les actions
+// ================================================================== location d'une zone (fiche joueur, onglet Locations)
+// prolonger (ou raccourcir : jours négatifs), donner à un autre joueur, terminer (la zone redevient libre). false : annulé
+async function rentalAct(zx, zy, d, days) {
+	const args = { zx, zy, do: d };
+	if (d === 'extend') { args.days = Math.trunc(+days); if (!args.days) return false; }
+	if (d === 'give') { const p = prompt(`Donner la zone [${zx}][${zy}] à quel joueur (pseudo) ?`); if (!p || !p.trim()) return false; args.pseudo = p.trim(); }
+	if (d === 'end' && !confirm(`Terminer tout de suite la location de la zone [${zx}][${zy}] ? Elle redevient libre.`)) return false;
+	await api('admin_rental_set', args);
+	return true;
+}
+
 async function openPlayer(id, onChange) {
 	const ov = document.createElement('div');
 	ov.className = 'overlay';
@@ -273,7 +284,9 @@ async function openPlayer(id, onChange) {
 			<dt>Statistiques</dt><dd>${nf(st.chests || 0)} Coffres · ${nf(st.megakubes || 0)} mégakubes · ${nf(st.teleports || 0)} téléportations · ${nf(st.drowned || 0)} noyades · ${nf(Math.floor(st.distance || 0))} kubes parcourus</dd>
 			<dt>Objets</dt><dd>${Object.entries(p.items || {}).filter(([, v]) => v).map(([k, v]) => esc((ITEMS.find(i => i[0] === k) || [k, k])[1]) + (v === true ? '' : ' niv. ' + v)).join(', ') || '—'}</dd>
 			<dt>Inventaire</dt><dd>${inv.length ? inv.map(([b, n]) => `${esc(kubeName(+b))} × ${n}`).join(', ') : '—'}</dd>
-			<dt>Zones louées</dt><dd>${p.rentals.map(r => `${zoneTxt([r.zx, r.zy])} ${esc(r.name)} (jusqu'au ${dt(r.until)})`).join('<br>') || '—'}</dd>
+			<dt>Zones louées</dt><dd>${p.rentals.map(r => `<div class="rental" data-z="${r.zx},${r.zy}">${zoneTxt([r.zx, r.zy])} ${esc(r.name)} (jusqu'au ${dt(r.until)})<br>
+				<input type="number" value="30" data-days> j <button class="ghost" data-rdo="extend">Prolonger</button>
+				<button class="ghost" data-rdo="give">Donner à…</button> <button class="danger" data-rdo="end">Terminer</button></div>`).join('') || '—'}</dd>
 			<dt>Contenus</dt><dd>${p.photos} photo${p.photos > 1 ? 's' : ''} · ${p.posts} message${p.posts > 1 ? 's' : ''} au forum</dd>
 		</dl>
 		<h2>Actions</h2>
@@ -310,6 +323,17 @@ async function openPlayer(id, onChange) {
 			lv.value = String(cur === true ? 1 : cur || (max ? 1 : 1));
 		};
 		sel.onchange = fillLv; fillLv();
+		// ses zones louées : prolonger, donner, terminer (comme l'onglet Locations)
+		dr.querySelectorAll('[data-rdo]').forEach(b => b.onclick = async () => {
+			const box = b.closest('.rental'), [zx, zy] = box.dataset.z.split(',').map(Number), d = b.dataset.rdo;
+			b.disabled = true;
+			try {
+				if (!await rentalAct(zx, zy, d, box.querySelector('[data-days]').value)) { b.disabled = false; return; }
+				flash = `<div class="msg ok">Zone [${zx}][${zy}] : ${{ extend: 'location prolongée', give: 'donnée', end: 'location terminée, elle est libre' }[d]}.</div>`;
+				if (onChange) onChange();
+			} catch (e) { flash = `<div class="msg">${esc(e.message)}</div>`; }
+			await render();
+		});
 		dr.querySelectorAll('[data-do]').forEach(b => b.onclick = async () => {
 			const d = b.dataset.do, v = s => dr.querySelector(s).value;
 			const args = {
@@ -842,12 +866,8 @@ async function locations() {
 	main.querySelectorAll('[data-pid]').forEach(a => a.onclick = e => { e.preventDefault(); openPlayer(+a.dataset.pid, () => locations()); });
 	main.querySelectorAll('tr[data-z] button').forEach(b => b.onclick = async () => {
 		const tr = b.closest('tr'), [zx, zy] = tr.dataset.z.split(',').map(Number), d = b.dataset.do;
-		const args = { zx, zy, do: d };
-		if (d === 'extend') { args.days = +tr.querySelector('[data-days]').value; if (!args.days) return; }
-		if (d === 'give') { const p = prompt(`Donner la zone [${zx}][${zy}] à quel joueur (pseudo) ?`); if (!p) return; args.pseudo = p.trim(); }
-		if (d === 'end' && !confirm(`Terminer tout de suite la location de la zone [${zx}][${zy}] ? Elle redevient libre.`)) return;
 		b.disabled = true;
-		try { await api('admin_rental_set', args); locations(); } catch (e) { b.disabled = false; alert(e.message); }
+		try { if (await rentalAct(zx, zy, d, tr.querySelector('[data-days]').value)) locations(); else b.disabled = false; } catch (e) { b.disabled = false; alert(e.message); }
 	});
 }
 
