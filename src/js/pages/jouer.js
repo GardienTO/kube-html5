@@ -2,20 +2,24 @@
 import { siteChrome, loadAtlas, fileProtocolWarning, requireRegistered, net, api, applyAccount, siteReady, prefetch } from '../site.js';
 import { loadState, today, loadWallet, saveWallet } from '../save.js';
 import { Game, TUTO } from '../game.js';
-import { GLASSES, TUNE0, TUNE_BASE } from '../renderer.js';
+import { GLASSES, TUNE0, TUNE_BASE, TUNE_BASE_V } from '../renderer.js';
 import { isTouch, touchLayout } from '../touch.js';
 import { setupMuseum } from './musee.js';
 
 // Lumière de base revue le 2026-12-11 (TUNE_BASE, renderer.js) : une seule fois par navigateur, les réglages enregistrés sont
 // convertis pour garder la même image. Un curseur resté à 100 % prend la nouvelle base ; un curseur déplacé est divisé par elle
 // (luminosité 90 % en Jour devient 112,5 %, le rendu est identique). Les « anciens réglages » du bouton Par défaut aussi.
+// kube.light.base : version déjà faite. 2 : Jour et Crépuscule (2026-12-11) ; 3 : Nuit (2026-12-12), seule convertie pour un
+// navigateur déjà en version 2.
 function rebaseLight() {
 	try {
-		if (localStorage.getItem('kube.light.base') === '2') return;
+		const done = +localStorage.getItem('kube.light.base') || 0;
+		if (done >= 3) return;
 		for (const key of ['kube.light', 'kube.light.prev']) {
 			const all = JSON.parse(localStorage.getItem(key) || 'null');
 			if (!all || typeof all !== 'object') continue;
 			for (const [fx, base] of Object.entries(TUNE_BASE)) {
+				if (TUNE_BASE_V[fx] <= done) continue;
 				const t = all[fx];
 				if (!t || typeof t !== 'object') continue;
 				for (const [k, b] of Object.entries(base)) {
@@ -25,7 +29,7 @@ function rebaseLight() {
 			}
 			localStorage.setItem(key, JSON.stringify(all));
 		}
-		localStorage.setItem('kube.light.base', '2');
+		localStorage.setItem('kube.light.base', '3');
 	} catch (e) { }
 }
 // téléphone ou tablette : le jeu occupe tout l'écran, avec des commandes tactiles

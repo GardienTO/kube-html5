@@ -424,15 +424,22 @@ vec3 SKYO(vec2 p) {
 	float h = clamp(1.0 - (p.y / uView.y) * 0.5 - uSkyDy, 0.0, 1.0);
 	return h < 0.4 ? uSkyCol2 * (1.0 - h * 2.5) + uSkyCol * h * 2.5 : uSkyCol * (1.0 - (h - 0.4) * 1.667) + vec3(1.0) * ((h - 0.4) * 1.667);
 }
+// ciel des lunettes au pixel p (sans les nuages), tel qu'il s'affiche : c'est lui qui est à l'écran, pas le ciel d'origine
+vec3 SKYN(vec2 p) {
+	vec4 w = uInvPV * vec4(p / uSize * 2.0 - 1.0, 1.0, 1.0);
+	return pow(aces(skyDir(normalize(w.xyz / w.w)) * uExp), vec3(1.0 / 2.2));
+}
 vec3 bloom(vec2 p, float r, float th) {
 	vec3 b = vec3(0.0);
 	for (int i = 0; i < 24; i++) {
 		float a = float(i) * 2.39996, t = sqrt((float(i) + 0.5) / 24.0);
 		vec2 q = p + vec2(cos(a), sin(a)) * r * t;
-		// un kube presque effacé par le brouillard compte comme le ciel (sinon son halo différait de celui du ciel : une
-		// île au bout de la vue se voyait) ; partout ailleurs, l'image telle quelle
-		vec3 c = C(q);
-		if (!SKY(q)) c = mix(c, SKYO(q), DEEP(HAZE(q)));
+		// le ciel : celui des lunettes, pas celui de l'image (ciel d'origine, une teinte pastel qui change selon l'endroit et
+		// blanchit vers le haut de l'écran : la nuit, son halo teintait le ciel, violet ou rose selon où l'on regardait,
+		// 2026-12-12). Un kube presque effacé par le brouillard compte comme le ciel (sinon son halo différait de celui du
+		// ciel : une île au bout de la vue se voyait) ; partout ailleurs, l'image telle quelle
+		vec3 c = SKY(q) ? SKYN(q) : C(q);
+		if (!SKY(q)) c = mix(c, SKYN(q), DEEP(HAZE(q)));
 		b += max(c - th, 0.0);
 	}
 	return b / 24.0;
@@ -498,9 +505,11 @@ export const GLASSES = [null, 'Jour', 'Crépuscule', 'Nuit'];
 // sat : couleurs (pas de réglage du brouillard : il cache le monde au loin, le réduire serait de la triche)
 export const TUNE0 = Object.freeze({ exp: 1, sun: 1, amb: 1, sat: 1 });   // Montre Kwatch : heure du monde (0 = rendu d'origine)
 // lumière de base de chaque mode, revue le 2026-12-11 : ce qui s'affichait avant à ces pourcentages s'affiche maintenant à 100 %
-// (Jour : luminosité 80 %, soleil 80 % ; Crépuscule : luminosité 80 %, soleil 50 %). Sert aussi à convertir les réglages
-// déjà enregistrés par les joueurs (pages/jouer.js), pour qu'ils gardent la même image.
-export const TUNE_BASE = Object.freeze({ 1: { exp: 0.8, sun: 0.8 }, 2: { exp: 0.8, sun: 0.5 } });
+// (Jour : luminosité 80 %, soleil 80 % ; Crépuscule : luminosité 80 %, soleil 50 % ; Nuit, le 2026-12-12 : soleil 50 %). Sert
+// aussi à convertir les réglages déjà enregistrés par les joueurs (pages/jouer.js, TUNE_BASE_V), pour qu'ils gardent la même image.
+export const TUNE_BASE = Object.freeze({ 1: { exp: 0.8, sun: 0.8 }, 2: { exp: 0.8, sun: 0.5 }, 3: { exp: 1, sun: 0.5 } });
+// version de chaque base (pages/jouer.js : un navigateur converti à une version ne l'est plus pour elle)
+export const TUNE_BASE_V = Object.freeze({ 1: 2, 2: 2, 3: 3 });
 
 // personnages des autres joueurs (monde partagé) : 6 morceaux articulés, texturés en pixel-art comme les kubes
 // (8 x 8 pixels par face, grain léger par pixel), tournés dans le sens du regard
