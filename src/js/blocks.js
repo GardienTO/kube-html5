@@ -223,7 +223,9 @@ export function buildBlockTable(atlas) {
 		if (n === 'BInvisible') kind = K_INVISIBLE;
 		// ombrages : [haut, bas, X, Y] normal / à l'ombre
 		let sh = [1.0, 0.5, 0.8, 0.68], shs = [0.7, 0.5, 0.7, 0.7];
-		if (n === 'BClouds1' || n === 'BClouds2' || n === 'BWater') sh = shs = [1, 1, 1, 1];
+		if (n === 'BClouds1' || n === 'BClouds2') sh = shs = [1, 1, 1, 1];
+		// eau : pleine lumière, sauf à l'ombre (sous un pont, une île…), comme Level.hx (seul getBlock(BWater) est à 1, pas getShadeBlock)
+		if (n === 'BWater') sh = [1, 1, 1, 1];
 		if (n === 'BGold') sh = [0.95, 0.95, 0.95, 0.95];
 		if (n === 'BFog' || n === 'BShade' || n === 'BLight') sh = shs = [n === 'BShade' ? 0.6 : 1.0, 0.3, 0.7, 0.5];
 		if (n === 'BAmethyste' || n === 'BEmeraude' || n === 'BRubis' || n === 'BSaphir') {
