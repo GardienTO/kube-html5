@@ -18,6 +18,9 @@ export async function me(ctx) {
 	if (bool(s.get('pid'))) {
 		p = await ctx.db.one('SELECT * FROM players WHERE id = ?', [int(s.get('pid'))]);
 		if (p && (p.banned || int(s.get('sv') ?? 0) !== int(p.sess_ver))) { s.clear(); p = null; }
+		// jeton d'accès personnel (core/pat.mjs) d'un compte administrateur : refusé. Ses droits (béton, kubes de tout le monde,
+		// modération, inventaire tenu par le jeu, pas d'anti-triche…) ne passent pas par un jeton qu'on peut perdre ou se faire voler
+		if (p && ctx.pat && p.is_admin) fail('Un compte administrateur ne joue pas avec un jeton d\'accès : passez par le site.', 403, { code: 'site_only' });
 	}
 	return ctx.mePlayer = p;
 }

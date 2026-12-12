@@ -8,7 +8,7 @@ qui l'envoie ensuite avec chaque requête.
 
 | Fichier | Changement |
 |---|---|
-| `server/schema.sql` | Nouvelle table `api_tokens` (id, player_id, hash SHA-256, name, created_at, last_used_at, revoked_at) + index. `CREATE … IF NOT EXISTS` : appliquée au démarrage, sans perte sur une base existante. |
+| `server/schema.sql` | Nouvelle table `api_tokens` (id, player_id, hash SHA-256, name, created_at, last_used_at, revoked_at) + index. `CREATE … IF NOT EXISTS` : créée par `npm run db:sync` (le serveur refuse de démarrer tant que le schéma n'est pas à jour), sans perte sur une base existante. |
 | `server/core/pat.mjs` | Nouveau : format du jeton, lecture de l'en-tête `Authorization: Bearer`, contrôle en base, essais ratés, « dernière utilisation », jeton de dev (voir plus bas). |
 | `server/core/context.mjs` | `ctx.session()` : avec un en-tête Bearer, session du jeton (sinon le cookie, comme avant). `ctx.pat` dit si la requête vient d'un jeton. |
 | `server/core/session.mjs` | `patSession()` : session sans cookie, jamais enregistrée ; ses données volatiles (`undo`, `rate`) restent en mémoire avec le jeton. |
@@ -27,7 +27,11 @@ qui l'envoie ensuite avec chaque requête.
   anti-triche, etc. `rt_token` marche avec un jeton : le WebSocket (`hello{token}`) suit sans changement.
 - Jeton inconnu, révoqué ou mal formé : `401 { code: "bad_token" }` (l'application revient alors à l'écran de saisie).
 - Essais ratés : 10 par adresse IP en 15 minutes (table `login_fails`, pseudo `#pat`, nettoyée par le ménage quotidien),
-  ensuite `429 { code: "too_many" }`.
+  ensuite `429 { code: "too_many" }` pour les jetons inconnus. Un bon jeton passe toujours (même adresse IP qu'un autre qui se
+  trompe), et ne coûte aucune lecture de plus.
+- Compte administrateur : pas de jeton. `pat_create` est refusé (`403 admin`), et un jeton d'un joueur devenu admin depuis est
+  refusé (`403 site_only`) : les droits d'un admin (béton, modération, inventaire tenu par le jeu, pas d'anti-triche…) ne
+  passent pas par un jeton qu'on peut se faire voler. Ma page ne montre pas la section aux admins.
 - « Dernière utilisation » écrite au plus une fois par minute et par jeton.
 - Le jeton ne dépend pas du mot de passe (changer de mot de passe ne le révoque pas) ; seuls la révocation et le bannissement
   l'arrêtent.
@@ -61,6 +65,6 @@ crée restent au format `kube_pat_…`.
 ## Déploiement
 
 1. Mettre à jour le code du serveur (branche fusionnée) ; `npm run build` (page Ma page).
-2. Redémarrer le serveur : `schema.sql` crée la table `api_tokens` au démarrage (aucune migration à lancer à la main).
+2. `npm run db:sync` (crée la table `api_tokens`), puis redémarrer le serveur.
 3. Derrière nginx : rien à changer (l'en-tête `Authorization` est transmis par défaut).
 4. Test sur un serveur de test : `docker compose exec app node tools/test/pat_test.mjs`.

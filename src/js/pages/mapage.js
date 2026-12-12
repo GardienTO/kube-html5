@@ -140,7 +140,8 @@ if (other ? onJoueur : !onJoueur && requireRegistered()) {
 				`<tr><td>${esc(t.name)}</td><td>${when(t.created)}</td><td>${when(t.used)}</td><td><a href="#" data-id="${t.id}">Révoquer</a></td></tr>`).join('')
 				: '<tr><td>Aucun jeton pour le moment.</td></tr>';
 		};
-		api('pat_list').then(r => { box.style.display = ''; draw(r.tokens); }).catch(() => {});
+		// compte administrateur : pas de jeton (le serveur les refuse), la section reste cachée
+		api('pat_list').then(r => { if (r.admin) return; box.style.display = ''; draw(r.tokens); }).catch(() => {});
 		document.getElementById('patform').onsubmit = e => {
 			e.preventDefault();
 			api('pat_create', { name: document.getElementById('patname').value }).then(r => {
@@ -153,7 +154,9 @@ if (other ? onJoueur : !onJoueur && requireRegistered()) {
 		document.getElementById('patcopy').onclick = () => {
 			const i = document.getElementById('pattoken');
 			i.select();
-			navigator.clipboard?.writeText(i.value).catch(() => document.execCommand('copy'));
+			// sans presse-papiers (site en http://, vieux navigateur) : l'ancienne commande copier, le texte étant sélectionné
+			if (navigator.clipboard) navigator.clipboard.writeText(i.value).catch(() => document.execCommand('copy'));
+			else document.execCommand('copy');
 		};
 		tbl.onclick = e => {
 			const a = e.target.closest('a[data-id]');

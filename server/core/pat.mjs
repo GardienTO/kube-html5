@@ -9,10 +9,12 @@
 // - Une session sans cookie lui correspond, gardée en mémoire (pas en base) : « undo » et « rate » (cadence des kubes) suivent le
 //   jeton d'une requête à l'autre, comme avec le cookie.
 // - Essais ratés (jeton inconnu ou révoqué) : au plus PAT_FAILS en 15 minutes par adresse IP (table login_fails, pseudo « #pat »),
-//   au-delà, 429 sans même regarder le jeton.
+//   au-delà, 429. Compté seulement quand le jeton est inconnu : un bon jeton ne coûte aucune lecture de plus (l'application
+//   interroge le serveur toutes les 2 s) et passe toujours, même si d'autres se trompent derrière la même adresse IP.
+// - Compte administrateur : refusé (game/players.mjs, me) ; il ne peut pas non plus créer de jeton.
 // - Jeton de développement : une ligne de api_tokens écrite à la main dans la base de dev, avec l'empreinte d'un texte choisi
 //   (docs/PAT.md). Le format kube_pat_ n'est donc pas exigé : tout jeton de PAT_LEN caractères au plus est cherché par son empreinte.
-// - Un jeton ne crée, ne liste ni ne révoque de jetons, et n'ouvre pas les actions des administrateurs : seulement le jeu.
+// - Un jeton ne crée, ne liste ni ne révoque de jetons, et n'ouvre aucun droit d'administrateur : seulement le jeu.
 import crypto from 'node:crypto';
 import { fail } from './context.mjs';
 
@@ -51,12 +53,13 @@ const badToken = () => fail('Jeton d\'accès invalide ou révoqué.', 401, { cod
 
 // joueur du jeton (pid, version de session) et données volatiles ; refus 401 / 429 sinon
 export async function patOpen(db, ip, token) {
-	if (await db.val("SELECT COUNT(*) FROM login_fails WHERE ip = ? AND pseudo = ? AND at > CURRENT_TIMESTAMP - INTERVAL '15' MINUTE", [ip, FAIL_TAG]) >= PAT_FAILS)
-		fail('Trop d\'essais : réessayez dans un quart d\'heure.', 429, { code: 'too_many' });
 	const id = token.length > 0 && token.length <= PAT_LEN ? patHash(token) : null;
 	const r = id && await db.one(`SELECT t.id, t.player_id, p.sess_ver FROM api_tokens t JOIN players p ON p.id = t.player_id
 		WHERE t.hash = ? AND t.revoked_at IS NULL`, [id]);
 	if (!r) {
+		// essais ratés : la limite ne se lit que pour un jeton inconnu (deviner un jeton de 256 bits est de toute façon impossible)
+		if (await db.val("SELECT COUNT(*) FROM login_fails WHERE ip = ? AND pseudo = ? AND at > CURRENT_TIMESTAMP - INTERVAL '15' MINUTE", [ip, FAIL_TAG]) >= PAT_FAILS)
+			fail('Trop d\'essais : réessayez dans un quart d\'heure.', 429, { code: 'too_many' });
 		await db.q('INSERT INTO login_fails (ip, pseudo) VALUES (?, ?)', [ip, FAIL_TAG]);
 		if (id) patForget(id);
 		badToken();

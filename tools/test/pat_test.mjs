@@ -66,7 +66,15 @@ try {
 	await db.query('UPDATE players SET is_admin = 1 WHERE id = $1', [id]);
 	r = await call('admin_stats', {}, app);
 	ok(r.status === 403 && r.code === 'site_only', 'pas d\'administration par un jeton', r);
+	r = await call('me', {}, app);
+	ok(r.status === 403 && r.code === 'site_only', 'compte devenu admin : son jeton est refusé partout', r);
+	r = await call('pat_create', { name: 'admin' }, site);
+	ok(r.status === 403 && r.code === 'admin', 'un admin ne crée pas de jeton', r);
+	r = await call('pat_list', {}, site);
+	ok(r.admin === true, 'pat_list dit au site que c\'est un admin (section cachée)', r);
 	await db.query('UPDATE players SET is_admin = 0 WHERE id = $1', [id]);
+	r = await call('me', {}, app);
+	ok(r.logged === true, 'redevenu joueur : le jeton remarche', r.logged);
 
 	// --- partie ouverte ailleurs (le site rouvre le jeu) : l'ancienne partie du jeton est arrêtée
 	const p2 = await call('play', { tz: -60 }, site);
@@ -98,6 +106,10 @@ try {
 	let last = null;
 	for (let i = 0; i < 12; i++) last = await call('me', {}, { bearer: 'kube_pat_' + 'B'.repeat(43) });
 	ok(last.status === 429 && last.code === 'too_many', 'trop d\'essais ratés : 429', last);
+	// un bon jeton, depuis la même adresse IP, passe quand même
+	const tok2 = (await call('pat_create', { name: 'Après les essais' }, site)).token;
+	r = await call('me', {}, { bearer: tok2 });
+	ok(r.logged === true && r.player.id === id, 'bon jeton accepté malgré la limite des essais ratés', { status: r.status, logged: r.logged });
 } finally {
 	if (ws) ws.close();
 	await db.query("DELETE FROM login_fails WHERE pseudo = '#pat'");

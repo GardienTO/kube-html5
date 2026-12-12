@@ -15,12 +15,13 @@ const list = (ctx, me) => ctx.db.all('SELECT * FROM api_tokens WHERE player_id =
 
 export async function patList(ctx) {
 	const me = await needSite(ctx);
-	return { tokens: (await list(ctx, me)).map(out), max: PAT_MAX };
+	return { tokens: (await list(ctx, me)).map(out), max: PAT_MAX, admin: !!me.is_admin };
 }
 
 // { name } : nom de l'appareil (1 à 40 caractères). Le jeton n'est renvoyé qu'ici, une seule fois.
 export async function patCreate(ctx) {
 	const me = await needSite(ctx);
+	if (me.is_admin) fail('Un compte administrateur ne peut pas avoir de jeton d\'accès : il joue par le site.', 403, { code: 'admin' });
 	const name = ctx.str('name', 40) || 'Application';
 	if (await ctx.db.val('SELECT COUNT(*) FROM api_tokens WHERE player_id = ? AND revoked_at IS NULL', [me.id]) >= PAT_MAX)
 		fail(`Vous avez déjà ${PAT_MAX} jetons : révoquez-en un d'abord.`, 400, { code: 'too_many_tokens' });
