@@ -40,6 +40,8 @@ else {
 			<h3>${esc(p.title)}</h3>
 			<div class="pnbody">${body(p.body)}</div></div>`).join('') : '<p class="muted">Aucun patchnote pour l’instant.</p>';
 		const at = location.hash && document.getElementById(location.hash.slice(1));
-		if (at) { at.classList.add('on'); at.scrollIntoView({ block: 'start' }); }
+		// patchnote demandé (notification, lien de l'admin) : son haut au cinquième de l'écran, ni collé en haut (on ne voyait plus
+		// le patchnote d'avant ni où l'on était) ni au milieu (2026-12-12, comme les nouveaux messages du forum)
+		if (at) { at.classList.add('on'); scrollTo(0, Math.max(0, at.getBoundingClientRect().top + scrollY - innerHeight / 5)); }
 	} catch (e) { box.innerHTML = `<p>${esc(e.message)}</p>`; }
 }

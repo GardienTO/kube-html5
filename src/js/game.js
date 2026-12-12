@@ -1114,15 +1114,8 @@ export class Game {
 		} else ctx.drawImage(this.canvas, 0, 0, w, h);
 		const z = this.zoneOf(this.px, this.py);
 		const priv = lvl === 3 && !!this.state.privatePhoto;   // mode privé (touche P) : aucune coordonnée, nulle part
-		if (!priv) {
-			ctx.font = 'bold 12px Verdana';
-			ctx.fillStyle = '#fff';
-			ctx.strokeStyle = '#0008';
-			ctx.lineWidth = 3;
-			const t = `Zone [${z.zx}][${z.zy}]`;
-			ctx.strokeText(t, 8, h - 10);
-			ctx.fillText(t, 8, h - 10);
-		}
+		// plus de « Zone [x][y] » écrit dans l'image (2026-12-12, demande de l'utilisateur) : la zone reste notée avec la photo
+		// (zx, zy), sauf en mode privé
 		// la photo va sur « Ma page » (comme sur le site d'origine), pas dans les téléchargements
 		const th = document.createElement('canvas');
 		th.width = 100; th.height = 75;

@@ -283,10 +283,11 @@ async function thread(id, page = +q.get('p') || 0) {
 	pseudoComplete(document.getElementById('ftext'), 'mention');   // @ puis Tab : complète le pseudo
 	if (target >= 0) document.getElementById('fp' + target)?.scrollIntoView({ block: 'center' });
 	root.querySelectorAll('a.fpg').forEach(a => a.onclick = e => { e.preventDefault(); thread(id, +a.dataset.p).then(() => window.scrollTo(0, 0)); });
-	// arrivé depuis la liste par un sujet non lu : on va au premier nouveau message (sur sa page)
+	// arrivé depuis la liste par un sujet non lu : on va au premier nouveau message (sur sa page), le trait « Nouveaux messages »
+	// au milieu de l'écran (2026-12-12 : collé en haut, on ne voyait plus du tout le message d'avant)
 	if (location.hash === '#new') {
 		history.replaceState(null, '', location.pathname + location.search);
-		if (firstNew > 0 && document.getElementById('new')) document.getElementById('new').scrollIntoView();
+		if (firstNew > 0 && document.getElementById('new')) document.getElementById('new').scrollIntoView({ block: 'center' });
 	}
 	root.querySelectorAll('[data-del]').forEach(a => a.onclick = e => {
 		e.preventDefault();
